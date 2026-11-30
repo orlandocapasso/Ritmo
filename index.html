@@ -295,6 +295,67 @@
         background-color: #171c26 !important;
       }
     }
+
+    .import-status-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 12px 14px;
+      align-items: center;
+      overflow: hidden;
+      padding: 16px;
+      border: 1px solid rgb(255 255 255 / .12);
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgb(255 255 255 / .07), rgb(255 255 255 / .025) 58%), rgb(17 21 29 / .82);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 14px 32px -24px rgb(0 0 0 / .9);
+    }
+    .import-status-icon {
+      position: relative;
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border: 1px solid rgb(212 248 36 / .2);
+      border-radius: 15px;
+      color: var(--accent-lime);
+      background: linear-gradient(145deg, rgb(212 248 36 / .15), rgb(212 248 36 / .04));
+    }
+    .import-status-spinner {
+      position: absolute;
+      inset: -4px;
+      border: 1.5px solid transparent;
+      border-top-color: rgb(212 248 36 / .85);
+      border-right-color: rgb(212 248 36 / .28);
+      border-radius: 50%;
+      animation: import-spin 1.1s linear infinite;
+    }
+    .import-status-card[data-state="complete"] .import-status-icon { color: #86efac; border-color: rgb(134 239 172 / .24); background: rgb(34 197 94 / .09); }
+    .import-status-card[data-state="error"] .import-status-icon { color: #fca5a5; border-color: rgb(248 113 113 / .24); background: rgb(239 68 68 / .09); }
+    .import-status-copy { min-width: 0; }
+    .import-status-title { color: #f4f6fa; font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
+    .import-status-detail { margin-top: 3px; color: #9aa4b6; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    .import-status-file { grid-column: 2; display: flex; align-items: center; gap: 7px; min-width: 0; margin-top: -5px; color: #cbd5e1; font-size: 11px; }
+    .import-status-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .import-status-track { grid-column: 1 / -1; height: 3px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / .09); }
+    .import-status-track span { display: block; width: 38%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, rgb(212 248 36 / .15), var(--accent-lime), rgb(255 255 255 / .8)); box-shadow: 0 0 12px rgb(212 248 36 / .35); animation: import-progress 1.8s cubic-bezier(.45,0,.55,1) infinite; }
+    .import-status-steps { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .import-status-step { display: flex; align-items: center; gap: 6px; min-width: 0; color: #778195; font-size: 10px; line-height: 1.3; }
+    .import-status-step::before { content: ""; flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / .18); }
+    .import-status-step.is-done, .import-status-step.is-active { color: #dce2ec; }
+    .import-status-step.is-done::before { background: #86efac; }
+    .import-status-step.is-active::before { background: var(--accent-lime); box-shadow: 0 0 0 3px rgb(212 248 36 / .12); }
+    .import-status-card[data-state="complete"] .import-status-track span { width: 100%; animation: none; background: #86efac; box-shadow: none; }
+    .import-status-card[data-state="error"] .import-status-track span { width: 100%; animation: none; background: #f87171; box-shadow: none; }
+    @keyframes import-spin { to { transform: rotate(360deg); } }
+    @keyframes import-progress { 0% { transform: translateX(-120%); } 100% { transform: translateX(310%); } }
+    @media (min-width: 1024px) {
+      #import-status-box { max-width: 820px; margin-inline: auto; }
+    }
+    .import-status-card[data-state="empty"] .import-status-icon { color: #fcd34d; border-color: rgb(252 211 77 / .22); background: rgb(245 158 11 / .08); }
+    @media (prefers-reduced-motion: reduce) {
+      .import-status-spinner { animation: none !important; border-color: rgb(212 248 36 / .3); border-top-color: var(--accent-lime); }
+      .import-status-track span { animation: none !important; transform: none !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-[#0d0f14] text-[#f4f6fa] antialiased selection:bg-[#d4f824] selection:text-[#0d0f14]">
@@ -1537,43 +1598,45 @@ function renderImportView() {
       <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">${t('importTitle')}</h1>
       <p class="text-sm text-[#9aa4b6] mt-1">${t('importSubtitle')}</p>
     </div>
+    <div id="import-status-box" class="hidden w-full max-w-[820px] mx-auto"></div>
     <div class="saas-card p-4 sm:p-5 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div class="flex-1">
-          <label class="block text-[11px] font-bold tracking-wider text-[#cbd5e1] uppercase mb-2">${t('targetNameLabel')}</label>
+        <div class="flex-1 min-w-0">
+          <label for="import-target-name" class="block text-[11px] font-bold tracking-wider text-[#cbd5e1] uppercase mb-2">${t('targetNameLabel')}</label>
           <input id="import-target-name" type="text" value="${escapeHTML(defaultName)}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0f14] border border-[#2a3344] text-sm text-white" />
         </div>
         <button type="button" onclick="openAiConfigModal()" class="px-3.5 py-2.5 rounded-xl bg-[#1a202c] hover:bg-[#242c3d] border border-[#2d3748] text-xs font-semibold text-white inline-flex items-center gap-2 shrink-0">
           <i data-lucide="sparkles" class="w-4 h-4 text-[#d4f824]"></i>
-          <span>${state.aiConfig?.apiKey?'IA Attiva ('+escapeHTML(state.aiConfig.provider.toUpperCase())+')':'Configura IA'}</span>
+          <span>${state.aiConfig?.apiKey?(state.lang==='en'?'AI active ('+escapeHTML(state.aiConfig.provider.toUpperCase())+')':'IA Attiva ('+escapeHTML(state.aiConfig.provider.toUpperCase())+')'):(state.lang==='en'?'Configure AI':'Configura IA')}</span>
         </button>
       </div>
       <p class="text-xs text-[#8892a4] -mt-2">${t('targetNameHint')}</p>
-      <div id="drop-zone" ondragover="event.preventDefault();this.classList.add('border-[#d4f824]')" ondragleave="this.classList.remove('border-[#d4f824]')" ondrop="handleFileDrop(event)" class="rounded-2xl border border-dashed border-[#2d3748] bg-[#11151d] p-6 sm:p-8 text-center transition-colors">
-        <div class="w-10 h-10 rounded-xl bg-[#1b2230] text-[#d4f824] flex items-center justify-center mx-auto mb-3"><i data-lucide="upload-cloud" class="w-5 h-5"></i></div>
-        <div class="text-sm font-semibold text-white">${t('dropTitle')}</div>
-        <div class="text-xs text-[#8892a4] mt-1 mb-4">${t('dropSub')}</div>
-        <div class="flex flex-wrap items-center justify-center gap-2.5">
-          <label class="lime-btn px-4 py-2 rounded-xl text-xs sm:text-sm cursor-pointer inline-flex items-center gap-2">
-            <i data-lucide="file-up" class="w-4 h-4"></i><span>${t('importFileBtn')}</span>
-            <input id="import-file-input" type="file" accept=".pdf,image/*" onchange="handleFileInputChange(event)" class="hidden" />
-          </label>
-          <label class="px-4 py-2 rounded-xl bg-[#1a202c] hover:bg-[#232c3d] border border-[#2d3748] text-xs sm:text-sm font-semibold text-white cursor-pointer inline-flex items-center gap-2">
-            <i data-lucide="camera" class="w-4 h-4 text-[#d4f824]"></i><span>${t('takePhotoBtn')}</span>
-            <input id="import-camera-input" type="file" accept="image/*" capture="environment" onchange="handleFileInputChange(event)" class="hidden" />
-          </label>
+      <div class="grid grid-cols-1 lg:grid-cols-[1.2fr_.8fr] gap-4 lg:gap-5 items-stretch">
+        <div id="drop-zone" ondragover="event.preventDefault();this.classList.add('border-[#d4f824]')" ondragleave="this.classList.remove('border-[#d4f824]')" ondrop="handleFileDrop(event)" class="min-w-0 min-h-[190px] lg:min-h-[228px] rounded-2xl border border-dashed border-[#2d3748] bg-[#11151d] p-5 sm:p-7 text-center flex flex-col items-center justify-center transition-colors">
+          <div class="w-11 h-11 rounded-2xl bg-[#1b2230] text-[#d4f824] flex items-center justify-center mb-3"><i data-lucide="upload-cloud" class="w-5 h-5"></i></div>
+          <div class="text-sm font-semibold text-white">${t('dropTitle')}</div>
+          <div id="import-drop-sub" class="text-xs text-[#8892a4] mt-1 mb-4">${t('dropSub')}</div>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <label class="lime-btn px-4 py-2 rounded-xl text-xs sm:text-sm cursor-pointer inline-flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#d4f824] focus-within:ring-offset-2 focus-within:ring-offset-[#11151d]">
+              <i data-lucide="file-up" class="w-4 h-4"></i><span>${t('importFileBtn')}</span>
+              <input id="import-file-input" type="file" accept=".pdf,image/*" aria-describedby="import-drop-sub" onchange="handleFileInputChange(event)" class="sr-only" />
+            </label>
+            <label class="px-4 py-2 rounded-xl bg-[#1a202c] hover:bg-[#232c3d] border border-[#2d3748] text-xs sm:text-sm font-semibold text-white cursor-pointer inline-flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#d4f824] focus-within:ring-offset-2 focus-within:ring-offset-[#11151d]">
+              <i data-lucide="camera" class="w-4 h-4 text-[#d4f824]"></i><span>${t('takePhotoBtn')}</span>
+              <input id="import-camera-input" type="file" accept="image/*" capture="environment" aria-describedby="import-drop-sub" onchange="handleFileInputChange(event)" class="sr-only" />
+            </label>
+          </div>
+        </div>
+        <div class="min-w-0 min-h-[190px] lg:min-h-[228px] rounded-2xl border border-white/10 bg-white/[.025] p-4 sm:p-5 flex flex-col">
+          <label for="import-raw-text" class="block text-xs font-semibold text-[#cbd5e1] mb-2">${t('pasteTextLabel')}</label>
+          <textarea id="import-raw-text" rows="4" placeholder="${state.lang==='en'?'e.g. 25/11/2026 Morning 08:00-14:00 Alex Smith':'Es: 25/11/2026 Mattina 08:00-14:00 Mario Rossi'}" class="w-full flex-1 min-h-[112px] px-3 py-2.5 rounded-xl bg-[#0d0f14] border border-[#232936] text-xs text-white resize-y"></textarea>
+          <div class="flex items-center justify-end mt-3">
+            <button onclick="parseManualTextInput()" class="px-3.5 py-2 rounded-xl bg-[#1a202c] hover:bg-[#242c3d] border border-[#2d3748] text-xs font-semibold text-[#d4f824]">${t('analyzeTextBtn')}</button>
+          </div>
         </div>
       </div>
-      <div class="text-xs text-[#8892a4]">${t('dupNotice')}</div>
-      <div class="pt-3 border-t border-[#232936]">
-        <label class="block text-xs font-semibold text-[#9aa4b6] mb-1.5">${t('pasteTextLabel')}</label>
-        <textarea id="import-raw-text" rows="3" placeholder="Es: 25/11/2026 Mattina 08:00-14:00 Mario Rossi" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-xs text-white"></textarea>
-        <div class="flex items-center justify-end mt-2">
-          <button onclick="parseManualTextInput()" class="px-3.5 py-1.5 rounded-xl bg-[#1a202c] hover:bg-[#242c3d] border border-[#2d3748] text-xs font-semibold text-[#d4f824]">${t('analyzeTextBtn')}</button>
-        </div>
-      </div>
+      <div class="text-xs text-[#8892a4] leading-relaxed">${t('dupNotice')}</div>
     </div>
-    <div id="import-status-box" class="hidden saas-card p-4 text-xs text-slate-200"></div>
     <div id="import-debug-box" class="hidden saas-card p-4 space-y-2 text-xs">
       <div class="flex items-center justify-between">
         <span class="font-semibold text-slate-200">Testo estratto (diagnostica)</span>
@@ -1591,10 +1654,31 @@ function renderImportView() {
   </div>`;
 }
 
-function setImportStatus(msg) {
+let activeImportFileName = '';
+function setImportStatus(msg, phase = '') {
   const box=document.getElementById('import-status-box'); if(!box) return;
+  const english=state.lang==='en';
+  const copy=english
+    ? {error:'Import could not be completed',complete:'Ready to review',prepare:'Preparing your import',read:'Reading your document',recognize:'Recognizing text',analyze:'Finding shifts',ai:'Checking the schedule',steps:['Prepare','Read file','Find shifts']}
+    : {error:'Importazione non riuscita',complete:'Pronto per la revisione',prepare:'Preparazione dell’importazione',read:'Lettura del documento',recognize:'Riconoscimento del testo',analyze:'Ricerca dei turni',ai:'Verifica del prospetto',steps:['Preparazione','Lettura file','Ricerca turni']};
+  const normalized=String(msg||'').toLowerCase();
+  const isError=/(errore|impossibile|too large|troppo grande|could not load|non riuscit)/i.test(normalized);
+  const isComplete=/(analisi completat|analysis complete)/i.test(normalized);
+  const resolvedPhase=phase||( /ocr|riconoscimento|recogniz/i.test(normalized)?'recognize':/ripiego su ia|fallback to ai|verifica intelligente/i.test(normalized)?'ai':/analisi locale|analisi semantica|modello neurale|analizz|analysis|finding shifts/i.test(normalized)?'analyze':/estrazione|lettura|reading|preparazione|preparing/i.test(normalized)?'read':'prepare');
+  const stateKey=isError?'error':isComplete?'complete':'loading';
+  const title=isError?copy.error:isComplete?copy.complete:(copy[resolvedPhase]||copy.analyze);
+  const activeStep=isComplete?3:({prepare:0,read:1,recognize:2,analyze:2,ai:2}[resolvedPhase]??0);
+  const steps=copy.steps.map((label,index)=>`<span class="import-status-step ${index<activeStep?'is-done':index===activeStep&&stateKey==='loading'?'is-active':''}">${label}</span>`).join('');
+  const fileName=activeImportFileName?`<div class="import-status-file"><i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0 text-[#9aa4b6]"></i><span class="import-status-file-name">${escapeHTML(activeImportFileName)}</span></div>`:'';
   box.classList.remove('hidden');
-  box.innerHTML=`<div class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-[#d4f824] animate-pulse"></span><span>${escapeHTML(msg)}</span></div>`;
+  box.innerHTML=`<div class="import-status-card" data-state="${stateKey}" role="${isError?'alert':'status'}" aria-live="${isError?'assertive':'polite'}" aria-atomic="true">
+    <div class="import-status-icon" aria-hidden="true">${stateKey==='loading'?'<span class="import-status-spinner"></span>':''}<i data-lucide="${isError?'circle-alert':isComplete?'circle-check':'file-search'}" class="w-5 h-5"></i></div>
+    <div class="import-status-copy"><div class="import-status-title">${title}</div><div class="import-status-detail">${escapeHTML(msg)}</div></div>
+    ${fileName}
+    <div class="import-status-track" aria-hidden="true"><span></span></div>
+    <div class="import-status-steps" aria-hidden="true">${steps}</div>
+  </div>`;
+  if(window.lucide) lucide.createIcons();
 }
 function showExtractedDebugText(text) {
   const box=document.getElementById('import-debug-box'), pre=document.getElementById('import-debug-pre');
@@ -1754,10 +1838,12 @@ async function extractRawTextFromPdfBytes(arrayBuffer) {
 
 async function processUploadedFile(file) {
   pendingImportedDocument=null;
-  if(file.size>MAX_IMPORT_FILE_BYTES){setImportStatus(state.lang==='en'?'File too large: the limit is 50 MB.':'File troppo grande: il limite è 50 MB.');return;}
-  try { await loadImportLibraries(); } catch (_) { setImportStatus(state.lang==='en'?'Import tools could not load. Check your connection and retry.':'Impossibile caricare gli strumenti di importazione. Controlla la connessione e riprova.'); return; }
+  activeImportFileName=file.name||'';
+  if(file.size>MAX_IMPORT_FILE_BYTES){setImportStatus(state.lang==='en'?'File too large: the limit is 50 MB.':'File troppo grande: il limite è 50 MB.','error');return;}
+  setImportStatus(state.lang==='en'?'Preparing the file and loading import tools...':'Preparazione del file e caricamento degli strumenti...','prepare');
+  try { await loadImportLibraries(); } catch (_) { setImportStatus(state.lang==='en'?'Import tools could not load. Check your connection and retry.':'Impossibile caricare gli strumenti di importazione. Controlla la connessione e riprova.','error'); return; }
   const targetName=(document.getElementById('import-target-name')?.value||'').trim();
-  setImportStatus(`Analisi di "${file.name}" in corso...`);
+  setImportStatus(state.lang==='en'?'Reading the document and locating shift details...':'Lettura del documento e ricerca dei dettagli dei turni...','read');
   try {
     let extractedText='', collectedLines=[], imageBase64='', imageMimeType='';
     const imagePages=[];
@@ -1777,7 +1863,7 @@ async function processUploadedFile(file) {
         }
       }
       if (!pdf) {
-        setImportStatus('Estrazione PDF offline diretta in corso...');
+        setImportStatus('Estrazione PDF offline diretta in corso...','read');
         const fb = await extractRawTextFromPdfBytes(ab);
         collectedLines = fb.structuredLines;
         extractedText = fb.extractedText;
@@ -1811,7 +1897,7 @@ async function processUploadedFile(file) {
           }
           if(needsOcr&&window.Tesseract) {
             try {
-              setImportStatus(`OCR 2D pagina ${p}/${pdf.numPages}...`);
+              setImportStatus(`OCR 2D pagina ${p}/${pdf.numPages}...`,'recognize');
               const vp=getPdfRenderViewport(page,2.0), cv=document.createElement('canvas');
               cv.width=vp.width; cv.height=vp.height;
               await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
@@ -1832,7 +1918,7 @@ async function processUploadedFile(file) {
       }
       if(!imageBase64&&window.Tesseract) {
         try {
-          setImportStatus('OCR 2D immagine in corso...');
+          setImportStatus('OCR 2D immagine in corso...','recognize');
           const result=await Tesseract.recognize(file,'ita');
           extractedText=(result?.data?.text)||'';
           collectedLines=tesseractDataToStructuredLines(result?.data, 1);
@@ -1843,10 +1929,10 @@ async function processUploadedFile(file) {
     }
     lastExtractedContext = { structuredLines: collectedLines, rawText: extractedText };
     let rows=[];
-    setImportStatus('Analisi locale: lettura delle righe e delle celle del PDF...');
+    setImportStatus('Analisi locale: lettura delle righe e delle celle del PDF...','analyze');
     rows=await smartLocalNeuralTurnParser(collectedLines,extractedText,targetName);
     if(rows.length===0&&(state.aiConfig?.apiKey||state.aiConfig?.provider==='ollama')) {
-      setImportStatus(`Nessun turno leggibile localmente: ripiego su IA (${state.aiConfig.provider.toUpperCase()})...`);
+      setImportStatus(`Nessun turno leggibile localmente: ripiego su IA (${state.aiConfig.provider.toUpperCase()})...`,'ai');
       rows=await analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,imagePages,targetName});
     }
     pendingExtractedRows=rows;
@@ -1858,23 +1944,28 @@ async function processUploadedFile(file) {
 }
 
 function updateImportResultStatus(rows, targetName, structuredLines) {
+  const english=state.lang==='en';
   if (rows.length > 0) {
-    setImportStatus(`Analisi completata: ${rows.length} voci individuate${targetName ? ` per "${targetName}"` : ''}.`);
+    setImportStatus(english?`Analysis complete: ${rows.length} entries found${targetName?` for "${targetName}"`:''}.`:`Analisi completata: ${rows.length} voci individuate${targetName?` per "${targetName}"`:''}.`,'complete');
     return;
   }
   if (!targetName) {
-    setImportStatus('Analisi completata: nessun turno riconosciuto. Controlla il testo estratto qui sotto.');
+    setImportStatus(english?'Analysis complete: no shifts found. Check the extracted text below.':'Analisi completata: nessun turno riconosciuto. Controlla il testo estratto qui sotto.','complete');
     return;
   }
   const candidates = extractCandidateNamesFromLines(structuredLines);
   const box = document.getElementById('import-status-box');
   if (!box) return;
+  const title=english?`No shifts found for "${escapeHTML(targetName)}".`:`Nessun turno trovato per "${escapeHTML(targetName)}".`;
+  const hint=candidates.length>0?(english?'Names or rows found in the file (select one to retry):':'Nomi o righe rilevati nel file (selezionane uno per riprovare):'):(english?'Try leaving the name blank or check the extracted text.':'Prova a lasciare vuoto il nome o controlla il testo estratto.');
   box.classList.remove('hidden');
-  box.innerHTML = `<div class="space-y-2">
-    <div class="flex items-center gap-2 text-amber-300 font-semibold"><span>Nessun turno trovato per "${escapeHTML(targetName)}".</span></div>
-    ${candidates.length > 0 ? `<div class="text-[#9aa4b6]">Nomi/righe rilevati nel file (clicca per usare):</div>
-      <div class="flex flex-wrap gap-1.5">${candidates.slice(0, 12).map(n => `<button type="button" data-retry-import-name="${escapeHTML(n)}" class="px-2.5 py-1 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] border border-[#2d3748] text-[11px] text-[#d4f824]">${escapeHTML(n)}</button>`).join('')}</div>` : '<div class="text-[#8892a4]">Prova a lasciare vuoto il campo nome oppure controlla il testo estratto.</div>'}
+  box.innerHTML = `<div class="import-status-card" data-state="empty" role="status" aria-live="polite" aria-atomic="true">
+    <div class="import-status-icon" aria-hidden="true"><i data-lucide="circle-help" class="w-5 h-5"></i></div>
+    <div class="import-status-copy"><div class="import-status-title">${title}</div><div class="import-status-detail">${hint}</div>
+      ${candidates.length>0?`<div class="flex flex-wrap gap-1.5 mt-3">${candidates.slice(0,12).map(n=>`<button type="button" data-retry-import-name="${escapeHTML(n)}" class="px-2.5 py-1 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] border border-[#2d3748] text-[11px] text-[#d4f824]">${escapeHTML(n)}</button>`).join('')}</div>`:''}
+    </div>
   </div>`;
+  if(window.lucide) lucide.createIcons();
 }
 
 document.addEventListener('click',e=>{
@@ -1908,6 +1999,7 @@ function extractCandidateNamesFromLines(structuredLines) {
 
 async function parseManualTextInput() {
   pendingImportedDocument=null;
+  activeImportFileName='';
   const raw=(document.getElementById('import-raw-text')?.value||'').trim();
   const targetName=(document.getElementById('import-target-name')?.value||'').trim();
   if(!raw) { showToast('Inserisci del testo da analizzare.'); return; }
