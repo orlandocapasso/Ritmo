@@ -1523,7 +1523,7 @@ function duplicateShiftNextDay(id) {
 // IMPORT VIEW
 // ============================================================
 function renderImportView() {
-  const defaultName = [state.profile.name, currentUserId].find(n => n && n !== 'Profilo') || '';
+  const defaultName = '';
   return `<div class="space-y-5">
     <div>
       <div class="text-[11px] font-semibold tracking-wider text-[#8892a4] uppercase">${t('importEyebrow')}</div>
@@ -2140,6 +2140,11 @@ function looksLikeAnotherPersonOrHeader(line,targetName) {
      /\b[A-ZÀ-ÖØ-Þ]{3,}\s+[A-ZÀ-ÖØ-Þ]{3,}\b/.test(cleaned)) return true;
   return false;
 }
+function hasRosterPersonName(line) {
+  const cleaned=String(line||'').replace(/\s*\|\s*/g,' ').trim();
+  if(!cleaned||/^(data|giorno|turno|orario|nominativo|dipendente|operatore|servizio|fascia|assenze|pernotti)\b/i.test(cleaned)) return false;
+  return /[A-Za-zÀ-ÖØ-öø-ÿ]{3,}\s+(?:[A-Za-zÀ-ÖØ-öø-ÿ]{2,}|[A-ZÀ-ÖØ-Þ]\.?)\b/.test(cleaned);
+}
 
 function localAITurnParser(structuredLines,rawText,targetName='') {
   const rows=[], ct=normalizeForMatch(targetName);
@@ -2175,7 +2180,7 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
     else if (lastPageDate) pageDateMap[p] = lastPageDate;
   });
 
-  if (Object.keys(pageDateMap).length > 0 && ct) {
+  if (Object.keys(pageDateMap).length > 0) {
     const absCodeRx = /^(R\.?S\.?|R\.?L\.?|L\.?O\.?|L\.?P\.?|L\.?S\.?|ROMC|STE|STF|PFG|PAG|DS|MAL|ML|937|L\.?937)$/i;
     pageNums.forEach(p => {
       const pDate = pageDateMap[p];
@@ -2198,11 +2203,20 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
           if (leftCodeCell) activeAbsCode = leftCodeCell.str.trim();
         }
 
-        if (!lineMatchesTargetName(ln.text, ct)) return;
+        if (ct && !lineMatchesTargetName(ln.text, ct)) return;
 
         if (inAssenze) {
+          if (!ct && !hasRosterPersonName(ln.text)) return;
           const code = activeAbsCode || 'R.S.';
           addRow(pDate, `${code} (${ln.text.replace(/\s*\|\s*/g, ' ').trim()})`);
+          return;
+        }
+
+        if (!ct) {
+          if (!hasRosterPersonName(ln.text)) return;
+          const timeCells = (ln.cells || []).filter(c => parseTimeRangeFromText(c.str, { referenceDate: pDate }).start);
+          const shifts = timeCells.length ? [...new Set(timeCells.map(c => c.str))] : [ln.text];
+          shifts.forEach(value => addRow(pDate, `${value}${activeSectionTitle ? ' · ' + activeSectionTitle : ''}`));
           return;
         }
 
@@ -2325,8 +2339,11 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
 
   let activeSection=!ct, currentDate='';
   expanded.forEach(line=>{
+    const writtenDate=parseItalianWrittenDate(line);
+    if(writtenDate) currentDate=writtenDate;
     const dateRegex=/\b(\d{1,2})\s*([\/\-])\s*(\d{1,2})(?:\s*[\/\-]\s*(\d{2,4}))?\b/g;
     const directMatch=ct?lineMatchesTargetName(line,ct):true;
+    if(writtenDate&&!isShiftMeaningful(line)) return;
     const wdMatch=line.match(/\b(?:lun(?:edi|\.)?|mar(?:tedi|\.)?|mer(?:coledi|\.)?|gio(?:vedi|\.)?|ven(?:erdi|\.)?|sab(?:ato|\.)?|dom(?:enica|\.)?)\s+(\d{1,2})\b/i);
     if(ct){
       if(directMatch) activeSection=true;
