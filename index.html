@@ -2,28 +2,27 @@
 <html lang="it" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Ritmo — Turni &amp; Finanze</title>
   <meta name="theme-color" content="#0d0f14" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0"></script>
 
-  <script type="module">
-    import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
-    env.allowLocalModels = false;
+  <script>
     window.RitmoLocalAI = {
       generator: null,
       loadingPromise: null,
       async getExtractor() {
         if (this.generator) return this.generator;
         if (!this.loadingPromise) {
-          this.loadingPromise = pipeline('text2text-generation', 'Xenova/LaMini-Flan-T5-248M');
+          this.loadingPromise = import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2').then(({ pipeline, env }) => {
+            env.allowLocalModels = false;
+            return pipeline('text2text-generation', 'Xenova/LaMini-Flan-T5-248M');
+          });
         }
         this.generator = await this.loadingPromise;
         return this.generator;
@@ -385,11 +384,9 @@
   </div>
 </div>
 
+<script src="./core.js"></script>
 <script>
-// PDF.js worker
-if (window.pdfjsLib) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-}
+const { calcShiftDurationHours, isIncomeActiveInMonth, getExpenseMonthlyEquivalent, isExpenseActiveInMonth } = window.RitmoCore;
 
 // ============================================================
 // UTILS
@@ -417,6 +414,7 @@ function escapeRegex(str) {
 const STORAGE_PREFIX = 'ritmo_v1_user_';
 const ACTIVE_USER_KEY = 'ritmo_v1_active_user';
 const USER_INDEX_KEY = 'ritmo_v1_users_index';
+const LAST_BACKUP_KEY = 'ritmo_v1_last_backup';
 const AI_SESSION_PREFIX = 'ritmo_v1_ai_session_';
 const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024;
 
@@ -771,60 +769,11 @@ function formatCurrency(val) {
   return num.toLocaleString(state.lang === 'en' ? 'en-US' : 'it-IT', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' €';
 }
 function formatHours(h) { return `${Math.round((Number(h)||0)*10)/10}h`; }
-function calcShiftDurationHours(s, e, is24h = false) {
-  if (is24h) return 24;
-  if (!s || !e) return 0;
-  const [sh,sm] = s.split(':').map(Number), [eh,em] = e.split(':').map(Number);
-  if ([sh,sm,eh,em].some(Number.isNaN)) return 0;
-  let start = sh*60+sm, end = eh*60+em;
-  if (end < start) end += 1440;
-  return Math.max(0, (end-start)/60);
-}
 function getShiftType(id) { return state.shiftTypes.find(s => s.id === id) || state.shiftTypes[state.shiftTypes.length-1]; }
 function hasDuplicateShift(shift) {
   return state.shifts.some(s=>s.date===shift.date&&(s.start||'')===(shift.start||'')&&(s.end||'')===(shift.end||'')&&!!s.is24h===!!shift.is24h);
 }
 
-function isIncomeActiveInMonth(inc, year, m) {
-  if (!inc?.date) return false;
-  const [iy,im] = inc.date.split('-').map(Number);
-  const targetMonth=year*12+m, startMonth=iy*12+(im-1);
-  if (targetMonth<startMonth) return false;
-  if (inc.recurringMonthly) {
-    if(inc.validTo){const [vy,vm]=inc.validTo.split('-').map(Number);if(targetMonth>vy*12+(vm-1))return false;}
-    return true;
-  }
-  return iy===year && (im-1)===m;
-}
-function getExpenseMonthlyEquivalent(exp) {
-  if (!exp) return 0;
-  const a = Number(exp.amount) || 0;
-  if (!exp.recurringMonthly) return a;
-  if (exp.frequency === 'yearly') return a / 12;
-  if (exp.frequency === 'quarterly') return a / 3;
-  if (exp.frequency === 'weekly') return (a * 52) / 12;
-  return a;
-}
-function isExpenseActiveInMonth(exp, year, m) {
-  if (!exp?.date) return false;
-  const [ey,em] = exp.date.split('-').map(Number);
-  const targetMonth=year*12+m, startMonth=ey*12+(em-1);
-  if (!exp.recurringMonthly) return ey===year && (em-1)===m && (!exp.status||exp.status==='active');
-  if(targetMonth<startMonth) return false;
-  const monthStart=`${year}-${String(m+1).padStart(2,'0')}-01`;
-  const monthEnd=toISODate(new Date(year,m+1,0));
-  let status=exp.initialStatus||'active';
-  let changes=Array.isArray(exp.statusHistory)?exp.statusHistory.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')):[];
-  if(!changes.length&&exp.status&&exp.status!=='active') changes=[{date:toISODate(new Date()),status:exp.status}];
-  let activeFrom=exp.date;
-  for(const change of changes){
-    if(!change.date||change.date>monthEnd) break;
-    if(status==='active'&&activeFrom<=monthEnd&&change.date>=monthStart) return true;
-    status=change.status||status;
-    activeFrom=change.date;
-  }
-  return status==='active'&&activeFrom<=monthEnd;
-}
 function getAnnualMonthLimit(year) {
   const now=new Date();
   return year<now.getFullYear()?11:year===now.getFullYear()?now.getMonth():-1;
@@ -989,6 +938,28 @@ function updateChromeLabels() {
   requestAnimationFrame(syncMobileTabIndicator);
 
   if (window.lucide) lucide.createIcons();
+}
+
+function loadImportScript(url, globalName) {
+  if (window[globalName]) return Promise.resolve();
+  const existing = document.querySelector(`script[data-ritmo-import="${globalName}"]`);
+  if (existing) return new Promise((resolve, reject) => { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', reject, { once: true }); });
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = url;
+    script.async = true;
+    script.dataset.ritmoImport = globalName;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Unable to load ${globalName}`));
+    document.head.appendChild(script);
+  });
+}
+async function loadImportLibraries() {
+  await Promise.all([
+    loadImportScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'pdfjsLib'),
+    loadImportScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract'),
+  ]);
+  if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 }
 
 function renderCurrentView() {
@@ -1777,6 +1748,7 @@ async function extractRawTextFromPdfBytes(arrayBuffer) {
 async function processUploadedFile(file) {
   pendingImportedDocument=null;
   if(file.size>MAX_IMPORT_FILE_BYTES){setImportStatus(state.lang==='en'?'File too large: the limit is 50 MB.':'File troppo grande: il limite è 50 MB.');return;}
+  try { await loadImportLibraries(); } catch (_) { setImportStatus(state.lang==='en'?'Import tools could not load. Check your connection and retry.':'Impossibile caricare gli strumenti di importazione. Controlla la connessione e riprova.'); return; }
   const targetName=(document.getElementById('import-target-name')?.value||'').trim();
   setImportStatus(`Analisi di "${file.name}" in corso...`);
   try {
@@ -3039,6 +3011,7 @@ function renderSettings(){
         <button onclick="resetProfileData()" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold">${t('resetProfileBtn')}</button>
       </div>
       <p class="text-[11px] text-[#8892a4]">I dati vengono salvati localmente nel browser di questo dispositivo.</p>
+      <p id="last-backup-notice" class="text-[11px] text-[#aeb7c7]">${getLastBackupNotice()}</p>
     </div>
   </div>`;
 }
@@ -3046,7 +3019,8 @@ function saveProfileSettings(e){e.preventDefault();const fd=new FormData(e.targe
 function toggleDashWidget(key,val){state.dashboardWidgets[key]=val;saveState();}
 function addExpenseCategory(){const v=(document.getElementById('new-cat-input')?.value||'').trim();if(!v){showToast('Inserisci un nome categoria.');return;}if(state.expenseCategories.includes(v)){showToast('Categoria già presente.');return;}state.expenseCategories.push(v);saveState();renderCurrentView();showToast('Categoria aggiunta.');}
 function removeExpenseCategory(cat){state.expenseCategories=state.expenseCategories.filter(c=>c!==cat);saveState();renderCurrentView();}
-function exportAllJson(){const all={};getUsersIndex().forEach(u=>{try{all[u]=JSON.parse(localStorage.getItem(STORAGE_PREFIX+u)||'{}');}catch(_){}});const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ritmo_backup_${toISODate(new Date())}.json`;a.click();}
+function getLastBackupNotice(){const saved=localStorage.getItem(LAST_BACKUP_KEY);if(!saved)return state.lang==='en'?'No backup recorded yet. Export a JSON backup regularly.':'Nessun backup registrato. Esporta regolarmente un backup JSON.';const date=new Date(saved);return `${state.lang==='en'?'Last backup initiated: ':'Ultimo backup avviato: '}${date.toLocaleString(state.lang==='en'?'en-US':'it-IT')}`;}
+function exportAllJson(){const all={};getUsersIndex().forEach(u=>{try{all[u]=JSON.parse(localStorage.getItem(STORAGE_PREFIX+u)||'{}');}catch(_){}});const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ritmo_backup_${toISODate(new Date())}.json`;a.click();const backupTime=new Date();try{localStorage.setItem(LAST_BACKUP_KEY,backupTime.toISOString());}catch(_){}const notice=document.getElementById('last-backup-notice');if(notice)notice.textContent=`${state.lang==='en'?'Last backup initiated: ':'Ultimo backup avviato: '}${backupTime.toLocaleString(state.lang==='en'?'en-US':'it-IT')}`;}
 function exportCsv(){if(!state.expenses.length){showToast('Nessuna uscita da esportare.');return;}const rows=[['Data','Categoria','Importo','Descrizione','Ricorrente'],...state.expenses.map(e=>[e.date,e.category,e.amount,e.description||'',e.recurringMonthly?'Sì':'No'])];const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ritmo_uscite_${toISODate(new Date())}.csv`;a.click();}
 function restoreJson(e){const f=e.target?.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const data=JSON.parse(ev.target.result);if(typeof data==='object'&&!Array.isArray(data)){Object.entries(data).forEach(([u,ud])=>{localStorage.setItem(STORAGE_PREFIX+u,JSON.stringify(ud));registerUserInIndex(u);});showToast('Backup ripristinato.');renderCurrentView();}else showToast('File JSON non valido.');}catch(_){showToast('Errore lettura JSON.');}};r.readAsText(f);}
 function resetProfileData(){if(!confirm('Azzerare tutti i dati del profilo attivo? Questa operazione è irreversibile.'))return;state={lang:state.lang,...createEmptyUserState(currentUserId)};saveState();renderCurrentView();showToast('Dati azzerati.');}
@@ -3056,6 +3030,7 @@ function resetProfileData(){if(!confirm('Azzerare tutti i dati del profilo attiv
 // ============================================================
 (function init(){
   setupPWA();
+  try { if (navigator.storage?.persist) navigator.storage.persist().catch(() => {}); } catch (_) {}
   loadUserState(currentUserId);
   renderCurrentView();
 })();

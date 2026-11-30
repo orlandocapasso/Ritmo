@@ -1,0 +1,19 @@
+{
+  "name": "ritmo-ios",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test core.test.cjs",
+    "ios:build": "node build-ios.mjs",
+    "ios:add": "cap add ios",
+    "ios:sync": "npm run ios:build && cap sync ios",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}
