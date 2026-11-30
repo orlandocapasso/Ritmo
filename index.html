@@ -771,8 +771,8 @@ function renderDashboard() {
 
     ${w.showKpis ? `<div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
       ${[
-        {label:t('monthBalance'), val:formatCurrency(metrics.balance), sub:t('monthBalanceSub'), color:metrics.balance>=0?'text-[#06ff00]':'text-rose-400', icon:'calendar', route:'riepilogo'},
-        {label:t('monthIncome'), val:formatCurrency(metrics.income), sub:t('monthIncomeSub'), color:'text-[#0aff00]', icon:'trending-up', route:'entrate'},
+        {label:t('monthBalance'), val:formatCurrency(metrics.balance), sub:t('monthBalanceSub'), color:metrics.balance>=0?'text-[var(--accent-lime)]':'text-rose-400', icon:'calendar', route:'riepilogo'},
+        {label:t('monthIncome'), val:formatCurrency(metrics.income), sub:t('monthIncomeSub'), color:'text-[var(--accent-lime)]', icon:'trending-up', route:'entrate'},
         {label:t('monthExpenses'), val:`-${formatCurrency(metrics.expenses)}`, sub:`${metrics.expensesCount} ${t('movementsLabel')} · ${metrics.activeRecurringCount} ricorr.`, color:'text-[#cc1f1f]', icon:'credit-card', route:'spese'},
         {label:'LICENZA ORD. RESIDUA', val:`${leaveStats.remaining} gg`, sub:leaveStats.total>0?`su ${leaveStats.total} gg (${leaveStats.used} fruiti)`:'Imposta in Assenze', color:leaveStats.total===0?'text-slate-300':(leaveStats.remaining>0?'text-[#d4f824]':'text-rose-400'), icon:'umbrella', route:'assenze'},
         {label:t('workedHours'), val:formatHours(metrics.workedHours), sub:`${metrics.shiftsCount} ${t('shiftsInMonthLabel')}`, color:'text-white', icon:'clock', route:'turni'},
@@ -1227,14 +1227,6 @@ function renderImportView() {
         <button onclick="confirmImportedRows()" class="lime-btn px-4 py-2 rounded-xl text-xs sm:text-sm">${t('confirmImportBtn')}</button>
       </div>
       <div id="import-preview-list" class="space-y-2"></div>
-    </div>
-    <div class="saas-card p-4 sm:p-5 space-y-3">
-      <h3 class="text-sm font-bold text-white">${t('docArchiveTitle')} (${state.importedDocs.length})</h3>
-      ${state.importedDocs.length===0?`<div class="dashed-empty py-5 text-center text-xs text-[#8892a4]">${t('noDocArchive')}</div>`:`<div class="space-y-2">${state.importedDocs.map(doc=>`
-        <div class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between gap-3 text-xs">
-          <div><div class="font-semibold text-white">${escapeHTML(doc.name)}</div><div class="text-[#8892a4]">${formatDateIT(doc.date)} · ${doc.importedCount||0} ${t('movementsLabel')}</div></div>
-          <button onclick="inspectSavedDoc('${doc.id}')" class="px-3 py-1.5 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] text-slate-200 font-medium">${t('consultBtn')}</button>
-        </div>`).join('')}</div>`}
     </div>
   </div>`;
 }
@@ -2147,7 +2139,7 @@ function renderAbsencesView() {
           </div>
           <div class="p-3 rounded-xl bg-[#11151d] border border-[#232936]">
             <div class="text-[10px] text-[#8892a4] uppercase font-semibold">Rimanenti</div>
-            <div class="text-lg sm:text-xl font-bold mt-1 ${leaveStats.remaining > 0 ? 'text-[#d4f824]' : 'text-[#7bff00]'}">${leaveStats.remaining} gg</div>
+            <div class="text-lg sm:text-xl font-bold mt-1 ${leaveStats.remaining > 0 ? 'text-[#d4f824]' : 'text-[var(--accent-lime)]'}">${leaveStats.remaining} gg</div>
           </div>
         </div>
         <div class="space-y-1">
