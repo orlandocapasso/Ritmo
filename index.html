@@ -180,6 +180,10 @@ function escapeHTML(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+function inlineJSArg(value) {
+  const literal=JSON.stringify(String(value??'')).replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+  return escapeHTML(literal);
+}
 
 function escapeRegex(str) {
   return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -191,6 +195,8 @@ function escapeRegex(str) {
 const STORAGE_PREFIX = 'ritmo_v1_user_';
 const ACTIVE_USER_KEY = 'ritmo_v1_active_user';
 const USER_INDEX_KEY = 'ritmo_v1_users_index';
+const AI_SESSION_PREFIX = 'ritmo_v1_ai_session_';
+const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024;
 
 const DEFAULT_SHIFT_TYPES = [
   { id: 'morning',   label: 'Mattina',       color: '#38bdf8', defaultStart: '08:00', defaultEnd: '14:00' },
@@ -250,7 +256,7 @@ const I18N = {
     targetNameLabel:'IL TUO NOME COME COMPARE NEL DOCUMENTO',
     targetNameHint:'Nei prospetti con più dipendenti vengono importati solo i turni intestati a questo nome. Lascia vuoto per importare tutte le righe.',
     dropTitle:'Trascina qui il file oppure scegli dal dispositivo',
-    dropSub:'PDF, JPG, PNG · max 500 MB',
+    dropSub:'PDF, JPG, PNG · max 50 MB',
     importFileBtn:'Importa il file', takePhotoBtn:'Scatta foto',
     dupNotice:"I turni già presenti con la stessa data e orario vengono segnalati come duplicati per evitarne l'inserimento involontario.",
     pasteTextLabel:'Oppure incolla testo / comunicazione di servizio da analizzare',
@@ -263,15 +269,16 @@ const I18N = {
     newAbsenceBtn:'Nuova assenza', leaveCard:'FERIE E LICENZE',
     permitCard:'PERMESSI E RECUPERI', sickCard:'MALATTIA', overtimeCard:'STRAORDINARI',
     absLogTitle:'Registro assenze', absLogSub:'Riepilogo mensile e annuale',
+    leaveRemaining:'LICENZA ORD. RESIDUA', leaveBalanceSummary:'su {total} gg ({used} fruiti)', leaveAllowanceSetup:'Imposta in Assenze', ordinaryLeaveDeduction:'DETRAZIONE LICENZA ORDINARIA', law937Deduction:'DETRAZIONE LEGGE 937',
     noAbsences:'Nessuna assenza registrata.',
     noAbsencesHint:'Aggiungi ferie, permessi o straordinari per tenere traccia delle giornate.',
     incEyebrow:'ENTRATE', incTitle:'Stipendio e compensi', newIncomeBtn:'Nuova entrata',
-    yearIncomeCard:'ENTRATE ANNO', currMonthCard:'MESE CORRENTE', monthlyAvgCard:'MEDIA MENSILE',
+    yearIncomeCard:'ENTRATE ANNO (A OGGI)', currMonthCard:'MESE CORRENTE', monthlyAvgCard:'MEDIA MENSILE',
     incHistoryTitle:'Storico entrate', compareByMonthLink:'Confronto per mese',
     noIncome:'Nessuna entrata registrata.',
     noIncomeHint:'Imposta lo stipendio mensile per iniziare a calcolare il saldo.',
     expEyebrow:'USCITE', expTitle:'Uscite quotidiane', newExpenseBtn:'Nuova uscita',
-    currYearCard:'ANNO CORRENTE', filteredTotalCard:'TOTALE FILTRATO', movementsCard:'MOVIMENTI',
+    currYearCard:'ANNO CORRENTE (A OGGI)', filteredTotalCard:'TOTALE FILTRATO', movementsCard:'MOVIMENTI',
     shortcutsTitle:'Scorciatoie rapide', customizeBtn:'Personalizza',
     expListTitle:'Elenco uscite', searchPlaceholder:'Cerca descrizione o categoria',
     allCategoriesOpt:'Tutte le categorie', noExpenseFilter:'Nessuna uscita per questo filtro.',
@@ -282,7 +289,7 @@ const I18N = {
     noSubs:'Nessun abbonamento registrato.',
     noSubsHint:'Aggiungi Netflix, palestra o assicurazioni per controllare le uscite ricorrenti.',
     sumEyebrow:'RIEPILOGO', sumTitle:'La tua situazione economica',
-    yearOutCard:'USCITE ANNO', balanceCard:'SALDO', incomeSpentCard:'ENTRATE SPESE',
+    yearOutCard:'USCITE ANNO (A OGGI)', balanceCard:'SALDO', incomeSpentCard:'ENTRATE SPESE',
     last12MonthsTitle:'Entrate e uscite negli ultimi 12 mesi',
     expByCatTitle:'Uscite per categoria', noExpYear:"Nessuna uscita registrata per quest'anno.",
     monthlyComparisonTitle:'Confronto mensile', last12MonthsBadge:'Ultimi 12 mesi',
@@ -334,7 +341,7 @@ const I18N = {
     targetNameLabel:'YOUR NAME AS IT APPEARS IN THE DOCUMENT',
     targetNameHint:'In multi-employee rosters, only shifts matching this name are imported. Leave blank to import all rows.',
     dropTitle:'Drag the file here or choose from your device',
-    dropSub:'PDF, JPG, PNG · max 500 MB',
+    dropSub:'PDF, JPG, PNG · max 50 MB',
     importFileBtn:'Import file', takePhotoBtn:'Take photo',
     dupNotice:'Shifts already present on the same date and time are flagged as duplicates to prevent accidental entries.',
     pasteTextLabel:'Or paste text / shift notice to analyze',
@@ -347,15 +354,16 @@ const I18N = {
     newAbsenceBtn:'New absence', leaveCard:'LEAVE & VACATION',
     permitCard:'PERMITS & COMP TIME', sickCard:'SICK LEAVE', overtimeCard:'OVERTIME',
     absLogTitle:'Absence log', absLogSub:'Monthly and annual summary',
+    leaveRemaining:'ORDINARY LEAVE REMAINING', leaveBalanceSummary:'of {total} days ({used} used)', leaveAllowanceSetup:'Set in Absences', ordinaryLeaveDeduction:'ORDINARY LEAVE DEDUCTION', law937Deduction:'LAW 937 DEDUCTION',
     noAbsences:'No absences recorded.',
     noAbsencesHint:'Add vacation, permits or overtime to track days off.',
     incEyebrow:'INCOME', incTitle:'Salary & earnings', newIncomeBtn:'New income',
-    yearIncomeCard:'YEAR INCOME', currMonthCard:'CURRENT MONTH', monthlyAvgCard:'MONTHLY AVG',
+    yearIncomeCard:'YEAR TO DATE INCOME', currMonthCard:'CURRENT MONTH', monthlyAvgCard:'MONTHLY AVG',
     incHistoryTitle:'Income history', compareByMonthLink:'Compare by month',
     noIncome:'No income recorded.',
     noIncomeHint:'Set your monthly salary to start calculating your balance.',
     expEyebrow:'EXPENSES', expTitle:'Daily expenses', newExpenseBtn:'New expense',
-    currYearCard:'CURRENT YEAR', filteredTotalCard:'FILTERED TOTAL', movementsCard:'ENTRIES',
+    currYearCard:'CURRENT YEAR TO DATE', filteredTotalCard:'FILTERED TOTAL', movementsCard:'ENTRIES',
     shortcutsTitle:'Quick shortcuts', customizeBtn:'Customize',
     expListTitle:'Expenses list', searchPlaceholder:'Search description or category',
     allCategoriesOpt:'All categories', noExpenseFilter:'No expenses match this filter.',
@@ -366,7 +374,7 @@ const I18N = {
     noSubs:'No subscriptions recorded.',
     noSubsHint:'Add Netflix, gym or insurance to track recurring bills.',
     sumEyebrow:'SUMMARY', sumTitle:'Your financial overview',
-    yearOutCard:'YEAR EXPENSES', balanceCard:'BALANCE', incomeSpentCard:'INCOME SPENT',
+    yearOutCard:'YEAR TO DATE EXPENSES', balanceCard:'BALANCE', incomeSpentCard:'INCOME SPENT',
     last12MonthsTitle:'Income & expenses over the last 12 months',
     expByCatTitle:'Expenses by category', noExpYear:'No expenses recorded this year.',
     monthlyComparisonTitle:'Monthly comparison', last12MonthsBadge:'Last 12 months',
@@ -405,10 +413,12 @@ let currentRoute = 'dashboard';
 let calendarViewMode = 'month';
 let calendarCursorDate = new Date();
 let expenseSearchQuery = '';
-let expenseFilterMonth = new Date().toISOString().slice(0, 7);
+let expenseFilterMonth = getLocalMonthKey(new Date());
 let expenseFilterCategory = 'ALL';
 let expenseFilterType = 'ALL';
 let pendingExtractedRows = [];
+let pendingImportedDocument = null;
+let storageWriteFailed = false;
 let state = { lang: localStorage.getItem('ritmo_v1_lang') || 'it', ...createEmptyUserState(currentUserId) };
 
 function t(key) { return (I18N[state.lang]?.[key]) || I18N.it[key] || key; }
@@ -440,6 +450,12 @@ function loadUserState(username) {
       };
     } catch(err) { state = { lang: localStorage.getItem('ritmo_v1_lang') || 'it', ...base }; }
   } else { state = { lang: localStorage.getItem('ritmo_v1_lang') || 'it', ...base }; saveState(); }
+  const legacyApiKey=state.aiConfig?.apiKey||'';
+  try {
+    if(legacyApiKey&&!sessionStorage.getItem(AI_SESSION_PREFIX+currentUserId))sessionStorage.setItem(AI_SESSION_PREFIX+currentUserId,legacyApiKey);
+    state.aiConfig={...state.aiConfig,apiKey:sessionStorage.getItem(AI_SESSION_PREFIX+currentUserId)||''};
+    if(legacyApiKey)saveState();
+  } catch(_storageErr) { state.aiConfig={...state.aiConfig,apiKey:''}; }
   const collectionKeys = ['shiftTypes', 'shifts', 'absences', 'incomes', 'expenses', 'activities', 'importedDocs', 'expenseCategories', 'shortcuts'];
   let repairedCollections = false;
   collectionKeys.forEach(key => {
@@ -449,13 +465,14 @@ function loadUserState(username) {
     }
   });
   pendingExtractedRows = [];
+  pendingImportedDocument = null;
   if (Array.isArray(state.subscriptions) && state.subscriptions.length > 0) {
     state.subscriptions.forEach(sub => {
       state.expenses.push({
         id: sub.id || ('exp_mig_' + Date.now() + '_' + Math.random().toString(36).slice(2,5)),
         amount: Number(sub.amount) || 0,
         category: 'Abbonamenti',
-        date: sub.nextDate || toISODate(new Date()),
+        date: sub.startDate || sub.date || toISODate(new Date()),
         description: sub.name || 'Abbonamento',
         notes: sub.notes || '',
         recurringMonthly: true,
@@ -478,6 +495,11 @@ function loadUserState(username) {
   if (typeof state.law937AllowanceDays !== 'number') {
     state.law937AllowanceDays = 0;
   }
+  if(state.importedDocs.length>20){state.importedDocs=state.importedDocs.slice(0,20);repairedCollections=true;}
+  state.importedDocs=state.importedDocs.map(doc=>{
+    if(typeof doc.extractedText==='string'&&doc.extractedText.length>2000){repairedCollections=true;return{...doc,extractedText:doc.extractedText.slice(0,2000)};}
+    return doc;
+  });
   if (repairedCollections) saveState();
   updateChromeLabels();
 }
@@ -486,9 +508,11 @@ function saveState() {
     localStorage.setItem(ACTIVE_USER_KEY, currentUserId);
     registerUserInIndex(currentUserId);
     const { lang, ...payload } = state;
+    if(payload.aiConfig)payload.aiConfig={...payload.aiConfig,apiKey:''};
     localStorage.setItem(STORAGE_PREFIX + currentUserId, JSON.stringify(payload));
     localStorage.setItem('ritmo_v1_lang', lang || 'it');
-  } catch(err) { showToast('Spazio di archiviazione locale pieno.'); }
+    storageWriteFailed=false;updateStorageWarning();return true;
+  } catch(err) { storageWriteFailed=true;updateStorageWarning();showToast('Spazio di archiviazione pieno: le modifiche recenti non sono state salvate.');return false; }
 }
 function setupPWA() {
   try {
@@ -506,6 +530,12 @@ function toISODate(d) {
   const dt = d instanceof Date ? d : new Date(d);
   return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
 }
+function getLocalMonthKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+function isValidISODate(value) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
+  const date=new Date(`${value}T12:00:00`);
+  return date.getFullYear()===Number(value.slice(0,4))&&date.getMonth()+1===Number(value.slice(5,7))&&date.getDate()===Number(value.slice(8,10));
+}
 function formatDateIT(iso) {
   if (!iso) return '';
   const p = iso.split('-');
@@ -519,7 +549,8 @@ function formatCurrency(val) {
   return num.toLocaleString(state.lang === 'en' ? 'en-US' : 'it-IT', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' €';
 }
 function formatHours(h) { return `${Math.round((Number(h)||0)*10)/10}h`; }
-function calcShiftDurationHours(s, e) {
+function calcShiftDurationHours(s, e, is24h = false) {
+  if (is24h) return 24;
   if (!s || !e) return 0;
   const [sh,sm] = s.split(':').map(Number), [eh,em] = e.split(':').map(Number);
   if ([sh,sm,eh,em].some(Number.isNaN)) return 0;
@@ -528,16 +559,23 @@ function calcShiftDurationHours(s, e) {
   return Math.max(0, (end-start)/60);
 }
 function getShiftType(id) { return state.shiftTypes.find(s => s.id === id) || state.shiftTypes[state.shiftTypes.length-1]; }
+function hasDuplicateShift(shift) {
+  return state.shifts.some(s=>s.date===shift.date&&(s.start||'')===(shift.start||'')&&(s.end||'')===(shift.end||'')&&!!s.is24h===!!shift.is24h);
+}
 
 function isIncomeActiveInMonth(inc, year, m) {
   if (!inc?.date) return false;
   const [iy,im] = inc.date.split('-').map(Number);
-  if (inc.recurringMonthly) return year*12+m >= iy*12+(im-1);
+  const targetMonth=year*12+m, startMonth=iy*12+(im-1);
+  if (targetMonth<startMonth) return false;
+  if (inc.recurringMonthly) {
+    if(inc.validTo){const [vy,vm]=inc.validTo.split('-').map(Number);if(targetMonth>vy*12+(vm-1))return false;}
+    return true;
+  }
   return iy===year && (im-1)===m;
 }
 function getExpenseMonthlyEquivalent(exp) {
   if (!exp) return 0;
-  if (exp.status && exp.status !== 'active') return 0;
   const a = Number(exp.amount) || 0;
   if (!exp.recurringMonthly) return a;
   if (exp.frequency === 'yearly') return a / 12;
@@ -547,20 +585,53 @@ function getExpenseMonthlyEquivalent(exp) {
 }
 function isExpenseActiveInMonth(exp, year, m) {
   if (!exp?.date) return false;
-  if (exp.status && exp.status !== 'active') return false;
   const [ey,em] = exp.date.split('-').map(Number);
-  if (exp.recurringMonthly) return year*12+m >= ey*12+(em-1);
-  return ey===year && (em-1)===m;
+  const targetMonth=year*12+m, startMonth=ey*12+(em-1);
+  if (!exp.recurringMonthly) return ey===year && (em-1)===m && (!exp.status||exp.status==='active');
+  if(targetMonth<startMonth) return false;
+  const monthStart=`${year}-${String(m+1).padStart(2,'0')}-01`;
+  const monthEnd=toISODate(new Date(year,m+1,0));
+  let status=exp.initialStatus||'active';
+  let changes=Array.isArray(exp.statusHistory)?exp.statusHistory.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')):[];
+  if(!changes.length&&exp.status&&exp.status!=='active') changes=[{date:toISODate(new Date()),status:exp.status}];
+  let activeFrom=exp.date;
+  for(const change of changes){
+    if(!change.date||change.date>monthEnd) break;
+    if(status==='active'&&activeFrom<=monthEnd&&change.date>=monthStart) return true;
+    status=change.status||status;
+    activeFrom=change.date;
+  }
+  return status==='active'&&activeFrom<=monthEnd;
+}
+function getAnnualMonthLimit(year) {
+  const now=new Date();
+  return year<now.getFullYear()?11:year===now.getFullYear()?now.getMonth():-1;
 }
 function getAnnualIncomeTotal(year) {
   let t = 0;
-  for (let m=0; m<12; m++) state.incomes.forEach(i => { if (isIncomeActiveInMonth(i,year,m)) t += Number(i.amount)||0; });
+  for (let m=0; m<=getAnnualMonthLimit(year); m++) state.incomes.forEach(i => { if (isIncomeActiveInMonth(i,year,m)) t += Number(i.amount)||0; });
   return t;
 }
 function getAnnualExpensesTotal(year) {
   let t = 0;
-  for (let m=0; m<12; m++) state.expenses.forEach(e => { if (isExpenseActiveInMonth(e,year,m)) t += getExpenseMonthlyEquivalent(e); });
+  for (let m=0; m<=getAnnualMonthLimit(year); m++) state.expenses.forEach(e => { if (isExpenseActiveInMonth(e,year,m)) t += getExpenseMonthlyEquivalent(e); });
   return t;
+}
+function addRenewalInterval(anchorDate, frequency='monthly', intervalCount=1) {
+  const d=new Date(`${anchorDate}T12:00:00`), originalDay=d.getDate();
+  if(frequency==='weekly'){d.setDate(d.getDate()+7*intervalCount);return toISODate(d);}
+  const months=(frequency==='quarterly'?3:frequency==='yearly'?12:1)*intervalCount;
+  d.setDate(1);d.setMonth(d.getMonth()+months);
+  d.setDate(Math.min(originalDay,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));
+  return toISODate(d);
+}
+function getNextRenewalDate(exp, referenceDate=new Date()) {
+  if(!exp?.recurringMonthly||!exp.date) return '';
+  const anchor=exp.nextDate&&exp.nextDate>=exp.date?exp.nextDate:exp.date;
+  const today=toISODate(referenceDate),frequency=exp.frequency||'monthly';
+  let next=anchor,intervalCount=0;
+  while(next<today&&intervalCount<1200){intervalCount++;next=addRenewalInterval(anchor,frequency,intervalCount);}
+  return next;
 }
 function getMonthMetrics(year, m) {
   const prefix = `${year}-${String(m+1).padStart(2,'0')}`;
@@ -571,15 +642,15 @@ function getMonthMetrics(year, m) {
       const val = getExpenseMonthlyEquivalent(e);
       expenses += val;
       if (e.recurringMonthly) { recurringMonthly += val; activeRecurringCount++; }
+      expensesCount++;
     }
-    if(e.date?.startsWith(prefix)) expensesCount++;
   });
   const monthShifts = state.shifts.filter(s => s.date?.startsWith(prefix));
   let workedHours=0, restDays=0, overtimeHours=0;
   monthShifts.forEach(s => {
     if (s.typeId==='rest') restDays++;
-    else workedHours += calcShiftDurationHours(s.start, s.end);
-    if (s.typeId==='overtime') overtimeHours += calcShiftDurationHours(s.start, s.end);
+    else workedHours += calcShiftDurationHours(s.start, s.end, s.is24h);
+    if (s.typeId==='overtime') overtimeHours += calcShiftDurationHours(s.start, s.end, s.is24h);
   });
   state.absences.forEach(ab => { if((ab.category==='overtime'||ab.category==='straordinari') && ab.startDate?.startsWith(prefix)) overtimeHours += Number(ab.hours)||0; });
   const balance = income - expenses;
@@ -606,6 +677,7 @@ function setLanguage(lang) { state.lang = lang==='en'?'en':'it'; saveState(); up
 function toggleLanguageQuick() { setLanguage(state.lang==='it'?'en':'it'); }
 
 function updateChromeLabels() {
+  document.documentElement.lang=state.lang==='en'?'en':'it';
   const name = state.profile.name || currentUserId || 'Profilo';
   document.getElementById('sidebar-user-name').textContent = name;
   document.getElementById('mobile-user-label').textContent = name;
@@ -660,27 +732,47 @@ function renderCurrentView() {
     case 'impostazioni':  main.innerHTML = renderSettings(); break;
     default:              main.innerHTML = renderDashboard();
   }
+  updateStorageWarning();
   if (window.lucide) lucide.createIcons();
+}
+function updateStorageWarning() {
+  const main=document.getElementById('app-main');
+  if(!main)return;
+  const existing=document.getElementById('storage-warning');
+  if(!storageWriteFailed){existing?.remove();return;}
+  if(!existing)main.insertAdjacentHTML('afterbegin',`<div id="storage-warning" role="alert" class="mb-4 rounded-xl border border-rose-500/50 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">${state.lang==='en'?'Storage is full. Recent changes are only in memory and may be lost; export a backup or free device storage.':'Spazio di archiviazione pieno. Le modifiche recenti sono solo in memoria e potrebbero andare perse: esporta un backup o libera spazio sul dispositivo.'}</div>`);
 }
 
 // ============================================================
 // MODAL & TOAST
 // ============================================================
+let previouslyFocusedElement=null;
 function openModal(html) {
-  document.getElementById('modal-card').innerHTML = html;
-  const root = document.getElementById('modal-root');
-  root.classList.remove('hidden');
-  root.classList.add('flex');
-  document.body.style.overflow = 'hidden';
+  const root=document.getElementById('modal-root'),card=document.getElementById('modal-card');
+  if(root.classList.contains('hidden'))previouslyFocusedElement=document.activeElement;
+  card.innerHTML=html;card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',card.querySelector('h3')?.textContent||'Dialog');card.setAttribute('tabindex','-1');
+  root.classList.remove('hidden');root.classList.add('flex');document.body.style.overflow='hidden';
+  requestAnimationFrame(()=>{const first=card.querySelector('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');(first||card).focus();});
   if (window.lucide) lucide.createIcons();
 }
 function closeModal() {
   const root = document.getElementById('modal-root');
-  root.classList.add('hidden');
-  root.classList.remove('flex');
-  document.body.style.overflow = '';
+  root.classList.add('hidden');root.classList.remove('flex');document.body.style.overflow='';
+  if(previouslyFocusedElement?.isConnected)previouslyFocusedElement.focus();
+  previouslyFocusedElement=null;
 }
 document.getElementById('modal-root').addEventListener('click', e => { if(e.target === e.currentTarget) closeModal(); });
+document.addEventListener('keydown',e=>{
+  const root=document.getElementById('modal-root');if(root.classList.contains('hidden'))return;
+  if(e.key==='Escape'){e.preventDefault();closeModal();return;}
+  if(e.key!=='Tab')return;
+  const card=document.getElementById('modal-card');
+  const items=[...card.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);
+  if(!items.length){e.preventDefault();card.focus();return;}
+  const first=items[0],last=items[items.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+});
 
 let _toastTimer = null;
 function showToast(msg) {
@@ -706,8 +798,8 @@ function openAuthModal() {
         <div class="flex items-center justify-between p-3 rounded-xl bg-[#11151d] border ${u===currentUserId?'border-[#d4f824]/50':'border-[#232936]'}">
           <span class="text-sm font-semibold text-white">${escapeHTML(u)} ${u===currentUserId?'<span class="text-[10px] text-[#d4f824] ml-1">attivo</span>':''}</span>
           <div class="flex items-center gap-2">
-            ${u!==currentUserId?`<button onclick="switchProfile('${escapeHTML(u)}')" class="px-2.5 py-1 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] text-xs text-slate-200">Accedi</button>`:''}
-            ${users.length>1&&u!==currentUserId?`<button onclick="deleteProfile('${escapeHTML(u)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs">${t('deleteBtn')}</button>`:''}
+            ${u!==currentUserId?`<button onclick="switchProfile(${inlineJSArg(u)})" class="px-2.5 py-1 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] text-xs text-slate-200">Accedi</button>`:''}
+            ${users.length>1&&u!==currentUserId?`<button onclick="deleteProfile(${inlineJSArg(u)})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs">${t('deleteBtn')}</button>`:''}
           </div>
         </div>`).join('')}
     </div>
@@ -754,8 +846,10 @@ function renderDashboard() {
     return diff >= -3600000 && diff <= 86400000;
   });
   const next24hRenewals = state.expenses.filter(exp => {
-    if (!exp.recurringMonthly || (exp.status && exp.status!=='active') || !exp.nextDate) return false;
-    const diff = new Date(`${exp.nextDate}T09:00:00`).getTime() - now.getTime();
+    if (!exp.recurringMonthly || (exp.status && exp.status!=='active')) return false;
+    const nextDate=getNextRenewalDate(exp,now);
+    if(!nextDate)return false;
+    const diff = new Date(`${nextDate}T09:00:00`).getTime() - now.getTime();
     return diff >= -3600000 && diff <= 86400000;
   });
 
@@ -771,7 +865,7 @@ function renderDashboard() {
   const max6 = Math.max(100, ...last6Months.map(x => Math.max(x.income,x.out)));
 
   const pendingActivities = state.activities.filter(a => !a.done);
-  const upcomingSubs = state.expenses.filter(e => e.recurringMonthly && (!e.status || e.status==='active') && e.nextDate).sort((a,b)=>a.nextDate.localeCompare(b.nextDate));
+  const upcomingSubs = state.expenses.filter(e => e.recurringMonthly && (!e.status || e.status==='active')).map(e=>({...e,nextDate:getNextRenewalDate(e,now)})).filter(e=>e.nextDate).sort((a,b)=>a.nextDate.localeCompare(b.nextDate));
   const plannedAbsences = state.absences.filter(a=>(a.endDate||a.startDate)>=todayISO).sort((a,b)=>a.startDate.localeCompare(b.startDate));
   const leaveStats = getLeaveBalanceStats(now.getFullYear());
 
@@ -783,7 +877,7 @@ function renderDashboard() {
         {label:t('monthBalance'), val:formatCurrency(metrics.balance), sub:t('monthBalanceSub'), color:metrics.balance>=0?'text-[var(--accent-lime)]':'text-rose-400', icon:'calendar', route:'riepilogo'},
         {label:t('monthIncome'), val:formatCurrency(metrics.income), sub:t('monthIncomeSub'), color:'text-[var(--accent-lime)]', icon:'trending-up', route:'entrate'},
         {label:t('monthExpenses'), val:`-${formatCurrency(metrics.expenses)}`, sub:`${metrics.expensesCount} ${t('movementsLabel')} · ${metrics.activeRecurringCount} ricorr.`, color:'text-rose-400', icon:'credit-card', route:'spese'},
-        {label:'LICENZA ORD. RESIDUA', val:`${leaveStats.remaining} gg`, sub:leaveStats.total>0?`su ${leaveStats.total} gg (${leaveStats.used} fruiti)`:'Imposta in Assenze', color:leaveStats.total===0?'text-slate-300':(leaveStats.remaining>0?'text-[#d4f824]':'text-rose-400'), icon:'umbrella', route:'assenze'},
+        {label:t('leaveRemaining'), val:`${leaveStats.remaining} gg`, sub:leaveStats.total>0?t('leaveBalanceSummary').replace('{total}',leaveStats.total).replace('{used}',leaveStats.used):t('leaveAllowanceSetup'), color:leaveStats.total===0?'text-slate-300':(leaveStats.remaining>0?'text-[#d4f824]':'text-rose-400'), icon:'umbrella', route:'assenze'},
         {label:t('workedHours'), val:formatHours(metrics.workedHours), sub:`${metrics.shiftsCount} ${t('shiftsInMonthLabel')}`, color:'text-white', icon:'clock', route:'turni'},
         {label:t('overtimeHours'), val:formatHours(metrics.overtimeHours), sub:metrics.overtimeHours>0?t('overtimeInMonthLabel'):t('noOvertime'), color:'text-white', icon:'zap', route:'assenze'},
       ].map(k=>`<div onclick="navigate('${k.route}')" class="saas-card p-3.5 sm:p-4 cursor-pointer hover:border-[#343e52]">
@@ -803,7 +897,7 @@ function renderDashboard() {
         <button onclick="openShiftModal(null,'${todayISO}')" class="text-xs text-[#9aa4b6] hover:text-[#d4f824] underline">${t('addShiftCta')}</button>
       </div>` : `<div class="space-y-2">${todayShifts.map(s => {
         const st=getShiftType(s.typeId);
-        return `<div onclick="openShiftModal('${s.id}')" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] hover:border-[#354054] cursor-pointer flex items-center justify-between gap-2">
+        return `<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] hover:border-[#354054] cursor-pointer flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span>
             <div class="truncate">
@@ -811,7 +905,7 @@ function renderDashboard() {
               <div class="text-[11px] text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div>
             </div>
           </div>
-          <span class="text-xs font-semibold text-[#d4f824] shrink-0">${formatHours(calcShiftDurationHours(s.start,s.end))}</span>
+          <span class="text-xs font-semibold text-[#d4f824] shrink-0">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>
         </div>`;
       }).join('')}</div>`}
       <div class="pt-2 border-t border-[#232936]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[#8892a4]">
@@ -899,7 +993,7 @@ function renderDashboard() {
         ${pendingActivities.length===0 ? `<div class="dashed-empty py-5 px-3 text-center text-xs text-[#8892a4]">${t('noPendingActivities')}</div>` : `
         <div class="space-y-1.5 max-h-40 overflow-y-auto">${pendingActivities.slice(0,4).map(act=>`
           <div class="p-2 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between gap-2 text-xs">
-            <button onclick="toggleActivityDone('${act.id}')" class="flex items-center gap-2 text-left min-w-0">
+            <button onclick="toggleActivityDone(${inlineJSArg(act.id)})" class="flex items-center gap-2 text-left min-w-0">
               <span class="w-3.5 h-3.5 rounded border border-[#475569] flex items-center justify-center shrink-0"></span>
               <span class="truncate text-slate-200">${escapeHTML(act.title)}</span>
             </button>
@@ -952,12 +1046,12 @@ function openActivityModal() {
       ${state.activities.length===0 ? `<div class="text-xs text-[#8892a4]">Nessuna attività.</div>` :
         state.activities.map(act=>`<div class="flex items-center justify-between p-2.5 rounded-xl bg-[#11151d] border border-[#232936] text-xs gap-2">
           <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" ${act.done?'checked':''} onchange="toggleActivityDone('${act.id}')" class="accent-[#d4f824]" />
+            <input type="checkbox" ${act.done?'checked':''} onchange="toggleActivityDone(${inlineJSArg(act.id)})" class="accent-[#d4f824]" />
             <span class="${act.done?'line-through text-[#8892a4]':'text-white'}">${escapeHTML(act.title)}</span>
           </label>
           <div class="flex items-center gap-1.5 shrink-0">
             ${act.date?`<span class="text-[#8892a4]">${formatDateIT(act.date)}</span>`:''}
-            <button onclick="deleteActivity('${act.id}')" class="text-rose-400 hover:text-rose-300">${t('deleteBtn')}</button>
+            <button onclick="deleteActivity(${inlineJSArg(act.id)})" class="text-rose-400 hover:text-rose-300">${t('deleteBtn')}</button>
           </div>
         </div>`).join('')}
     </div>
@@ -975,6 +1069,7 @@ function toggleActivityDone(id) {
   if (document.getElementById('activity-list')) { openActivityModal(); } else { renderCurrentView(); }
 }
 function deleteActivity(id) {
+  if(!confirm(state.lang==='en'?'Delete this activity?':'Eliminare questa attività?'))return;
   state.activities = state.activities.filter(a => a.id!==id);
   saveState(); openActivityModal();
 }
@@ -1015,9 +1110,9 @@ function renderCalendarView() {
       cells.push(`<div onclick="openShiftModal(null,'${iso}')" class="min-h-[104px] rounded-xl bg-[#111620] hover:bg-[#161c28] border ${isToday?'border-[#d4f824]':'border-[#222938]'} p-2 cursor-pointer flex flex-col justify-between transition-colors">
         <div class="flex items-center justify-between"><span class="text-xs font-semibold ${isToday?'text-[#d4f824]':'text-slate-300'}">${d}</span>${(ds.length+da.length)>0?`<span class="text-[10px] text-[#8892a4]">${ds.length+da.length}</span>`:''}</div>
         <div class="space-y-1 mt-1 overflow-hidden">
-          ${ds.slice(0,2).map(s=>{const st=getShiftType(s.typeId);return`<div onclick="event.stopPropagation();openShiftModal('${s.id}')" class="px-1.5 py-0.5 rounded text-[10px] font-semibold truncate text-[#0d0f14]" style="background:${s.color||st.color}">${s.start?s.start+' ':''}${escapeHTML(st.label)}</div>`}).join('')}
+          ${ds.slice(0,2).map(s=>{const st=getShiftType(s.typeId);return`<div onclick="event.stopPropagation();openShiftModal(${inlineJSArg(s.id)})" class="px-1.5 py-0.5 rounded text-[10px] font-semibold truncate text-[#0d0f14]" style="background:${s.color||st.color}">${s.start?s.start+' ':''}${escapeHTML(st.label)}</div>`}).join('')}
           ${da.slice(0,2).map(ab=>`<div onclick="event.stopPropagation();navigate('assenze')" class="px-1.5 py-0.5 rounded text-[10px] font-semibold truncate ${getAbsenceBadgeStyle(ab.category)}">${escapeHTML(ab.type)}</div>`).join('')}
-          ${(ds.length+da.length)>4?`<div class="text-[10px] text-[#8892a4]">+${(ds.length+da.length)-4}</div>`:''}
+          ${(ds.length+da.length)>Math.min(ds.length,2)+Math.min(da.length,2)?`<div class="text-[10px] text-[#8892a4]">+${ds.length+da.length-Math.min(ds.length,2)-Math.min(da.length,2)}</div>`:''}
         </div>
       </div>`);
       mobileCells.push(`<button type="button" onclick="calendarCursorDate=new Date(${year},${month},${d});renderCurrentView();" class="h-12 rounded-xl flex flex-col items-center justify-center gap-1 border transition-colors ${isSel?'bg-[#1c2333] border-[#d4f824]':(isToday?'bg-[#111620] border-[#d4f824]/50':'bg-[#111620] border-[#222938]')}">
@@ -1035,7 +1130,7 @@ function renderCalendarView() {
         <button onclick="openShiftModal(null,'${selectedISO}')" class="lime-btn px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i><span>${t('addShiftCta')}</span></button>
       </div>
       ${selShifts.length===0&&selAbs.length===0?`<div class="dashed-empty py-5 text-center text-xs text-[#8892a4]">${t('noShiftDay')}</div>`:`<div class="space-y-2">
-        ${selShifts.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal('${s.id}')" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span><div class="truncate"><div class="text-xs font-bold text-white truncate">${escapeHTML(st.label)}</div><div class="text-[11px] text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end))}</span></div>`;}).join('')}
+        ${selShifts.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span><div class="truncate"><div class="text-xs font-bold text-white truncate">${escapeHTML(st.label)}</div><div class="text-[11px] text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span></div>`;}).join('')}
         ${selAbs.map(ab=>`<div onclick="navigate('assenze')" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><span class="px-2 py-0.5 rounded text-xs font-semibold ${getAbsenceBadgeStyle(ab.category)}">${escapeHTML(ab.type)}</span><span class="text-xs text-[#8892a4]">${ab.days||1}g</span></div>`).join('')}
       </div>`}
     </div>`;
@@ -1049,7 +1144,7 @@ function renderCalendarView() {
       return `<div onclick="openShiftModal(null,'${iso}')" class="min-h-[160px] rounded-xl bg-[#111620] hover:bg-[#161c28] border ${isToday?'border-[#d4f824]':'border-[#222938]'} p-2.5 cursor-pointer space-y-2">
         <div class="flex items-center justify-between border-b border-[#222938] pb-1.5"><span class="text-[10px] font-bold text-[#8892a4]">${dayHeaders[i]}</span><span class="text-xs font-bold ${isToday?'text-[#d4f824]':'text-white'}">${d.getDate()}/${d.getMonth()+1}</span></div>
         <div class="space-y-1.5">
-          ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="event.stopPropagation();openShiftModal('${s.id}')" class="p-1.5 rounded-lg text-[11px] font-semibold text-[#0d0f14]" style="background:${s.color||st.color}"><div>${escapeHTML(st.label)}</div><div class="text-[10px] opacity-85">${s.start||''} ${s.end?'– '+s.end:''}</div></div>`}).join('')}
+          ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="event.stopPropagation();openShiftModal(${inlineJSArg(s.id)})" class="p-1.5 rounded-lg text-[11px] font-semibold text-[#0d0f14]" style="background:${s.color||st.color}"><div>${escapeHTML(st.label)}</div><div class="text-[10px] opacity-85">${s.start||''} ${s.end?'– '+s.end:''}</div></div>`}).join('')}
           ${da.map(ab=>`<div onclick="event.stopPropagation();navigate('assenze')" class="p-1.5 rounded-lg text-[11px] font-semibold ${getAbsenceBadgeStyle(ab.category)}"><div>${escapeHTML(ab.type)}</div></div>`).join('')}
         </div>
       </div>`;
@@ -1059,7 +1154,7 @@ function renderCalendarView() {
     gridHtml=`<div class="space-y-3">
       <div class="flex items-center justify-between"><div class="text-sm font-semibold text-white">${formatDateIT(iso)}</div><button onclick="openShiftModal(null,'${iso}')" class="lime-btn px-3 py-1.5 rounded-xl text-xs">${t('addShiftCta')}</button></div>
       ${ds.length===0&&da.length===0?`<div class="dashed-empty py-10 text-center text-sm text-[#8892a4]">${t('noShiftDay')}</div>`:`<div class="space-y-2">
-        ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal('${s.id}')" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-3 h-3 rounded-full" style="background:${s.color||st.color}"></span><div><div class="text-sm font-bold text-white">${escapeHTML(st.label)}</div><div class="text-xs text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end))}</span></div>`}).join('')}
+        ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-3 h-3 rounded-full" style="background:${s.color||st.color}"></span><div><div class="text-sm font-bold text-white">${escapeHTML(st.label)}</div><div class="text-xs text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span></div>`}).join('')}
         ${da.map(ab=>`<div onclick="navigate('assenze')" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer"><span class="px-2 py-0.5 rounded text-xs font-semibold ${getAbsenceBadgeStyle(ab.category)}">${escapeHTML(ab.type)}</span></div>`).join('')}
       </div>`}
     </div>`;
@@ -1092,7 +1187,7 @@ function renderCalendarView() {
 
 function moveCalendar(delta) {
   const d = new Date(calendarCursorDate);
-  if(calendarViewMode==='month') d.setMonth(d.getMonth()+delta);
+  if(calendarViewMode==='month') { d.setDate(1); d.setMonth(d.getMonth()+delta); }
   else if(calendarViewMode==='week') d.setDate(d.getDate()+delta*7);
   else d.setDate(d.getDate()+delta);
   calendarCursorDate=d; renderCurrentView();
@@ -1106,7 +1201,7 @@ function openShiftModal(shiftId=null, defaultDate=toISODate(new Date())) {
       <h3 class="text-lg font-bold text-white">${existing?'Modifica turno':'Nuovo turno'}</h3>
       <button onclick="closeModal()" class="text-[#8892a4] hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
     </div>
-    <form onsubmit="saveShiftForm(event,'${existing?existing.id:''}')" class="space-y-3.5">
+    <form onsubmit="saveShiftForm(event,${inlineJSArg(existing?existing.id:'' )})" class="space-y-3.5">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Data</label><input name="date" type="date" required value="${sh.date}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Tipologia</label>
@@ -1135,7 +1230,7 @@ function openShiftModal(shiftId=null, defaultDate=toISODate(new Date())) {
         </div>
       </div>`:''}
       <div class="flex items-center justify-between pt-2 gap-2">
-        ${existing?`<div class="flex items-center gap-2"><button type="button" onclick="deleteShift('${existing.id}')" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold">Elimina</button><button type="button" onclick="duplicateShiftNextDay('${existing.id}')" class="px-3 py-2 rounded-xl bg-[#1c222e] hover:bg-[#252d3d] text-slate-200 text-xs font-semibold">Copia +1g</button></div>`:'<div></div>'}
+        ${existing?`<div class="flex items-center gap-2"><button type="button" onclick="deleteShift(${inlineJSArg(existing.id)})" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold">Elimina</button><button type="button" onclick="duplicateShiftNextDay(${inlineJSArg(existing.id)})" class="px-3 py-2 rounded-xl bg-[#1c222e] hover:bg-[#252d3d] text-slate-200 text-xs font-semibold">Copia +1g</button></div>`:'<div></div>'}
         <div class="flex items-center gap-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-[#1c222e] text-xs font-semibold text-slate-300">Annulla</button>
           <button type="submit" class="lime-btn px-4 py-2 rounded-xl text-xs">Salva</button>
@@ -1145,33 +1240,38 @@ function openShiftModal(shiftId=null, defaultDate=toISODate(new Date())) {
 }
 function onShiftTypeChange(typeId) {
   const st=getShiftType(typeId); if(!st) return;
-  const si=document.getElementById('shift-start-input'), ei=document.getElementById('shift-end-input');
+  const si=document.getElementById('shift-start-input'), ei=document.getElementById('shift-end-input'), ci=document.querySelector('#modal-root input[name="color"]');
   if(si&&st.defaultStart!==undefined) si.value=st.defaultStart;
   if(ei&&st.defaultEnd!==undefined) ei.value=st.defaultEnd;
+  if(ci&&st.color) ci.value=st.color;
 }
 function saveShiftForm(e, existingId) {
   e.preventDefault();
   const fd=new FormData(e.target);
-  const base={ id:existingId||('sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)), date:fd.get('date'), typeId:fd.get('typeId'), start:fd.get('start')||'', end:fd.get('end')||'', location:(fd.get('location')||'').trim(), notes:(fd.get('notes')||'').trim(), color:fd.get('color')||'' };
-  if(existingId) { state.shifts=state.shifts.map(s=>s.id===existingId?base:s); }
+  const base={ id:existingId||('sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)), date:fd.get('date'), typeId:fd.get('typeId'), start:fd.get('start')||'', end:fd.get('end')||'', location:(fd.get('location')||'').trim(), notes:(fd.get('notes')||'').trim(), color:fd.get('color')||'', is24h:false };
+  if(existingId) { state.shifts=state.shifts.map(s=>s.id===existingId?{...base,is24h:!!s.is24h}:s); }
   else {
+    if(hasDuplicateShift(base)){showToast('Questo turno è già presente in quella data.');return;}
     state.shifts.push(base);
     if(fd.get('recurring')==='on') {
       const every=Math.max(1,Number(fd.get('repeatEveryDays'))||7), count=Math.min(31,Math.max(1,Number(fd.get('repeatCount'))||4));
       const startObj=new Date(`${base.date}T12:00:00`);
       for(let i=1;i<=count;i++){
         const nd=new Date(startObj.getFullYear(),startObj.getMonth(),startObj.getDate()+i*every);
-        state.shifts.push({...base,id:'sh_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,5),date:toISODate(nd)});
+        const repeated={...base,id:'sh_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,5),date:toISODate(nd)};
+        if(!hasDuplicateShift(repeated)) state.shifts.push(repeated);
       }
     }
   }
   saveState(); closeModal(); renderCurrentView(); showToast('Turno salvato.');
 }
-function deleteShift(id) { state.shifts=state.shifts.filter(s=>s.id!==id); saveState(); closeModal(); renderCurrentView(); showToast('Turno eliminato.'); }
+function deleteShift(id) { if(!confirm(state.lang==='en'?'Delete this shift?':'Eliminare questo turno?'))return; state.shifts=state.shifts.filter(s=>s.id!==id); saveState(); closeModal(); renderCurrentView(); showToast('Turno eliminato.'); }
 function duplicateShiftNextDay(id) {
   const orig=state.shifts.find(s=>s.id===id); if(!orig) return;
   const dt=new Date(`${orig.date}T12:00:00`); dt.setDate(dt.getDate()+1);
-  state.shifts.push({...orig,id:'sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,5),date:toISODate(dt)});
+  const duplicate={...orig,id:'sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,5),date:toISODate(dt)};
+  if(hasDuplicateShift(duplicate)){showToast('Il turno esiste già nel giorno successivo.');return;}
+  state.shifts.push(duplicate);
   saveState(); closeModal(); renderCurrentView(); showToast('Turno copiato al giorno successivo.');
 }
 
@@ -1308,6 +1408,12 @@ function tesseractDataToStructuredLines(ocrData, pageNum = 1) {
   }));
 }
 
+function getPdfRenderViewport(page, desiredScale) {
+  const base=page.getViewport({scale:1});
+  const scale=Math.min(desiredScale,Math.sqrt(12000000/(base.width*base.height)));
+  return page.getViewport({scale});
+}
+
 async function extractRawTextFromPdfBytes(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
   const latin1 = new TextDecoder('latin1').decode(bytes);
@@ -1396,10 +1502,13 @@ async function extractRawTextFromPdfBytes(arrayBuffer) {
 }
 
 async function processUploadedFile(file) {
+  pendingImportedDocument=null;
+  if(file.size>MAX_IMPORT_FILE_BYTES){setImportStatus(state.lang==='en'?'File too large: the limit is 50 MB.':'File troppo grande: il limite è 50 MB.');return;}
   const targetName=(document.getElementById('import-target-name')?.value||'').trim();
   setImportStatus(`Analisi di "${file.name}" in corso...`);
   try {
     let extractedText='', collectedLines=[], imageBase64='', imageMimeType='';
+    const imagePages=[];
     const isPdf=file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf');
     if(isPdf) {
       const ab=await file.arrayBuffer();
@@ -1439,16 +1548,16 @@ async function processUploadedFile(file) {
             return{page:p,y:l.y-(p-1)*5000,rawY:l.y,text:mergedCells.map(c=>c.str).join(' | '),cells:mergedCells};
           });
           let pageText=pageLines.map(l=>l.text).join('\n');
-          if(p===1&&state.aiConfig?.apiKey&&state.aiConfig.provider==='gemini') {
-            const vp=page.getViewport({scale:1.6}), cv=document.createElement('canvas');
+          if(pageText.replace(/\s+/g,'').length<25&&state.aiConfig?.apiKey&&state.aiConfig.provider==='gemini') {
+            const vp=getPdfRenderViewport(page,1.6), cv=document.createElement('canvas');
             cv.width=vp.width; cv.height=vp.height;
             await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-            imageBase64=cv.toDataURL('image/jpeg',0.85).split(',')[1]; imageMimeType='image/jpeg';
+            imagePages.push({data:cv.toDataURL('image/jpeg',0.85).split(',')[1],mimeType:'image/jpeg'});
           }
-          if(pageText.replace(/\s+/g,'').length<25&&window.Tesseract&&!imageBase64) {
+          if(pageText.replace(/\s+/g,'').length<25&&window.Tesseract) {
             try {
               setImportStatus(`OCR 2D pagina ${p}/${pdf.numPages}...`);
-              const vp=page.getViewport({scale:2.0}), cv=document.createElement('canvas');
+              const vp=getPdfRenderViewport(page,2.0), cv=document.createElement('canvas');
               cv.width=vp.width; cv.height=vp.height;
               await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
               const ocrRes=await Tesseract.recognize(cv,'ita');
@@ -1481,15 +1590,14 @@ async function processUploadedFile(file) {
     let rows=[];
     if(state.aiConfig?.apiKey||state.aiConfig?.provider==='ollama') {
       setImportStatus(`Analisi IA (${state.aiConfig.provider.toUpperCase()}) in corso...`);
-      rows=await analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,targetName});
+      rows=await analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,imagePages,targetName});
     } else {
       setImportStatus(`IA locale: analisi spaziale 2D...`);
       rows=await smartLocalNeuralTurnParser(collectedLines,extractedText,targetName);
     }
     pendingExtractedRows=rows;
-    showExtractedDebugText(extractedText||(imageBase64?'[Immagine inviata alla visione IA]':''));
-    state.importedDocs.unshift({id:'doc_'+Date.now(),name:file.name,date:toISODate(new Date()),importedCount:rows.length,extractedText:(extractedText||'[IA visione]').slice(0,8000)});
-    saveState();
+    showExtractedDebugText(extractedText||(imageBase64||imagePages.length?'[Immagine inviata alla visione IA]':''));
+    pendingImportedDocument={id:'doc_'+Date.now(),name:file.name,date:toISODate(new Date()),importedCount:rows.length,extractedText:(extractedText||'[IA visione]').slice(0,2000)};
     updateImportResultStatus(rows, targetName, collectedLines);
     renderImportPreviewList(); if(window.lucide) lucide.createIcons();
   } catch(err) { console.error(err); setImportStatus(`Errore: ${err.message||'sconosciuto'}.`); }
@@ -1511,9 +1619,14 @@ function updateImportResultStatus(rows, targetName, structuredLines) {
   box.innerHTML = `<div class="space-y-2">
     <div class="flex items-center gap-2 text-amber-300 font-semibold"><span>Nessun turno trovato per "${escapeHTML(targetName)}".</span></div>
     ${candidates.length > 0 ? `<div class="text-[#9aa4b6]">Nomi/righe rilevati nel file (clicca per usare):</div>
-      <div class="flex flex-wrap gap-1.5">${candidates.slice(0, 12).map(n => `<button type="button" onclick="retryImportWithName('${escapeHTML(n)}')" class="px-2.5 py-1 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] border border-[#2d3748] text-[11px] text-[#d4f824]">${escapeHTML(n)}</button>`).join('')}</div>` : '<div class="text-[#8892a4]">Prova a lasciare vuoto il campo nome oppure controlla il testo estratto.</div>'}
+      <div class="flex flex-wrap gap-1.5">${candidates.slice(0, 12).map(n => `<button type="button" data-retry-import-name="${escapeHTML(n)}" class="px-2.5 py-1 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] border border-[#2d3748] text-[11px] text-[#d4f824]">${escapeHTML(n)}</button>`).join('')}</div>` : '<div class="text-[#8892a4]">Prova a lasciare vuoto il campo nome oppure controlla il testo estratto.</div>'}
   </div>`;
 }
+
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-retry-import-name]');
+  if(button)retryImportWithName(button.dataset.retryImportName||'');
+});
 
 async function retryImportWithName(name) {
   const inp = document.getElementById('import-target-name');
@@ -1540,6 +1653,7 @@ function extractCandidateNamesFromLines(structuredLines) {
 }
 
 async function parseManualTextInput() {
+  pendingImportedDocument=null;
   const raw=(document.getElementById('import-raw-text')?.value||'').trim();
   const targetName=(document.getElementById('import-target-name')?.value||'').trim();
   if(!raw) { showToast('Inserisci del testo da analizzare.'); return; }
@@ -1559,14 +1673,15 @@ async function parseManualTextInput() {
   } catch(err) { setImportStatus(`Errore: ${err.message}`); }
 }
 
-async function analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,targetName}) {
+async function analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,imagePages=[],targetName}) {
   const cfg=state.aiConfig||{}; const yr=new Date().getFullYear(), mo=String(new Date().getMonth()+1).padStart(2,'0');
-  const prompt=`Sei un assistente specializzato nell'estrazione di prospetti turni e Ordini di Servizio italiani (anche multi-pagina con tabella ASSENZE, codici R.S., LO, L.P., RL, 937 e fasce orarie a sinistra del nominativo come 00/06, 06/12, 12/18, 18/24, 08/14, 14/20).\nAnalizza il documento.\n${targetName?`FILTRO: Estrai SOLO i turni e le assenze di "${targetName}".`:''}\nAnno default: ${yr}, mese default: ${mo}.\nRestituisci SOLO un array JSON valido (senza markdown), ogni elemento:\n{"date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","kind":"shift|absence","typeId":"morning|afternoon|night|rest|overtime|other","absenceCategory":"licenza_ordinaria|riposo_937|licenza_straordinaria|licenza_straordinaria_uni|licenza_straordinaria_mil|malattia|straordinari","note":"..."}\n\nTesto:\n${extractedText||'(nessun testo, leggi dall\'immagine)'}`;
+  const prompt=`Sei un assistente specializzato nell'estrazione di prospetti turni e Ordini di Servizio italiani (anche multi-pagina con tabella ASSENZE, codici R.S., LO, L.P., RL, 937 e fasce orarie a sinistra del nominativo come 00/06, 06/12, 12/18, 18/24, 08/14, 14/20).\nAnalizza il documento.\n${targetName?`FILTRO: Estrai SOLO i turni e le assenze di "${targetName}".`:''}\nAnno default: ${yr}, mese default: ${mo}.\nRestituisci SOLO un array JSON valido (senza markdown), ogni elemento:\n{"date":"YYYY-MM-DD","endDate":"YYYY-MM-DD (stesso giorno se non specificato)","start":"HH:MM","end":"HH:MM","is24h":false,"hours":0,"kind":"shift|absence","typeId":"morning|afternoon|night|rest|overtime|other","absenceCategory":"licenza_ordinaria|riposo_937|licenza_straordinaria|licenza_straordinaria_uni|licenza_straordinaria_mil|malattia|straordinari","note":"..."}\n\nTesto:\n${extractedText||'(nessun testo, leggi dall\'immagine)'}`;
   let raw='';
   if(cfg.provider==='gemini') {
     const model=cfg.model||'gemini-2.5-flash';
     const parts=[{text:prompt}];
-    if(imageBase64) parts.push({inline_data:{mime_type:imageMimeType||'image/jpeg',data:imageBase64}});
+    const visionPages=imagePages.length?imagePages:(imageBase64?[{data:imageBase64,mimeType:imageMimeType||'image/jpeg'}]:[]);
+    visionPages.forEach(image=>parts.push({inline_data:{mime_type:image.mimeType||'image/jpeg',data:image.data}}));
     const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0.1,responseMimeType:'application/json'}})});
     if(!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0,180)}`);
     const d=await res.json(); raw=d?.candidates?.[0]?.content?.parts?.[0]?.text||'[]';
@@ -1584,13 +1699,19 @@ async function analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,ta
   const arr=Array.isArray(list)?list:(Array.isArray(list?.shifts)?list.shifts:[]);
   const rows=[]; const validTypes=['morning','afternoon','night','rest','overtime','other'];
   arr.forEach((item,idx)=>{
-    if(!item?.date||!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return;
+    if(!isValidISODate(item?.date)) return;
     const start=/^\d{2}:\d{2}$/.test(item.start)?item.start:'', end=/^\d{2}:\d{2}$/.test(item.end)?item.end:'';
     const kind=item.kind==='absence'?'absence':'shift';
     const typeId=validTypes.includes(item.typeId)?item.typeId:'other';
-    const absenceCategory=['licenza','riposo','riposo_937','malattia','straordinari','ferie','permesso'].includes(item.absenceCategory)?item.absenceCategory:'licenza';
-    const dup=state.shifts.some(s=>s.date===item.date&&(s.start||'')===start&&(s.end||'')===end);
-    rows.push({tempId:'ai_'+idx+'_'+Math.random().toString(36).slice(2,6),kind,date:item.date,start,end,typeId,absenceCategory,note:String(item.note||'').slice(0,160),duplicate:dup,selected:!dup});
+    const validAbsenceCategories=['licenza','licenza_ordinaria','riposo','riposo_937','licenza_straordinaria','licenza_straordinaria_uni','licenza_straordinaria_mil','malattia','straordinari','ferie','permesso'];
+    const absenceCategory=validAbsenceCategories.includes(item.absenceCategory)?item.absenceCategory:'licenza_ordinaria';
+    const endDate=isValidISODate(item.endDate)&&item.endDate>=item.date?item.endDate:item.date;
+    const importedHours=Number(item.hours),hours=Number.isFinite(importedHours)&&importedHours>0?importedHours:0;
+    const is24h=item.is24h===true||/\b(h24|24h|guardia)\b/i.test(String(item.note||''));
+    const duplicate=kind==='absence'
+      ? state.absences.some(a=>normalizeImportedAbsenceCategory(a.category)===normalizeImportedAbsenceCategory(absenceCategory)&&(a.startDate||a.date)<=endDate&&(a.endDate||a.startDate||a.date)>=item.date)||rows.some(r=>r.kind===kind&&normalizeImportedAbsenceCategory(r.absenceCategory)===normalizeImportedAbsenceCategory(absenceCategory)&&r.date<=endDate&&r.endDate>=item.date)
+      : state.shifts.some(s=>s.date===item.date&&(s.start||'')===start&&(s.end||'')===end)||rows.some(r=>r.kind===kind&&r.date===item.date&&(r.start||'')===start&&(r.end||'')===end);
+    rows.push({tempId:'ai_'+idx+'_'+Math.random().toString(36).slice(2,6),kind,date:item.date,endDate,start,end,is24h,hours,typeId,absenceCategory,note:String(item.note||'').slice(0,160),duplicate,selected:!duplicate});
   });
   return rows;
 }
@@ -1606,7 +1727,7 @@ function openAiConfigModal() {
         <option value="ollama" ${cfg.provider==='ollama'?'selected':''}>Ollama Locale</option>
       </select>
     </div>
-    <div id="ai-apikey-box" class="${cfg.provider==='ollama'?'hidden':''}"><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">API Key</label><input name="apiKey" type="password" value="${escapeHTML(cfg.apiKey||'')}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
+    <div id="ai-apikey-box" class="${cfg.provider==='ollama'?'hidden':''}"><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">API Key</label><input name="apiKey" type="password" value="${escapeHTML(cfg.apiKey||'')}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /><p class="mt-1 text-[10px] text-[#8892a4]">${state.lang==='en'?'Kept in this browser session only.':'Conservata solo per la sessione corrente del browser.'}</p></div>
     <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Modello</label><input id="ai-model-input" name="model" type="text" value="${escapeHTML(cfg.model||'gemini-2.5-flash')}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
     <div id="ai-endpoint-box" class="${cfg.provider==='ollama'?'':'hidden'}"><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Endpoint Ollama</label><input name="customEndpoint" type="text" value="${escapeHTML(cfg.customEndpoint||'http://localhost:11434/api/generate')}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
     <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-[#1c222e] text-xs font-semibold text-slate-300">Annulla</button><button type="submit" class="lime-btn px-4 py-2 rounded-xl text-xs">Salva</button></div>
@@ -1619,11 +1740,17 @@ function onAiProviderChange(val) {
 }
 function saveAiConfigForm(e) {
   e.preventDefault(); const fd=new FormData(e.target);
-  state.aiConfig={provider:fd.get('provider')||'gemini',apiKey:(fd.get('apiKey')||'').trim(),model:(fd.get('model')||'gemini-2.5-flash').trim(),customEndpoint:(fd.get('customEndpoint')||'').trim()};
+  const apiKey=(fd.get('apiKey')||'').trim();
+  state.aiConfig={provider:fd.get('provider')||'gemini',apiKey,model:(fd.get('model')||'gemini-2.5-flash').trim(),customEndpoint:(fd.get('customEndpoint')||'').trim()};
+  try{if(apiKey)sessionStorage.setItem(AI_SESSION_PREFIX+currentUserId,apiKey);else sessionStorage.removeItem(AI_SESSION_PREFIX+currentUserId);}catch(_storageErr){showToast('La chiave IA resterà disponibile solo per questa schermata.');}
   saveState(); closeModal(); renderCurrentView(); showToast('Configurazione IA salvata.');
 }
 
 // Local AI helpers (fuzzy matching, OCR tolerance, Italian shift/absence codes)
+function normalizeImportedAbsenceCategory(category) {
+  const aliases={ferie:'licenza_ordinaria',leave:'licenza_ordinaria',licenza:'licenza_ordinaria',permesso:'riposo',permit:'riposo',sick:'malattia',overtime:'straordinari'};
+  return aliases[category]||category||'licenza_ordinaria';
+}
 function normalizeForMatch(str) { return String(str||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim(); }
 function ocrNormalize(str) { return normalizeForMatch(str).replace(/0/g,'o').replace(/1/g,'i').replace(/5/g,'s').replace(/8/g,'b'); }
 function levenshtein(a, b) {
@@ -1708,18 +1835,20 @@ function parseTimeRangeFromText(seg) {
   const hOnly=seg.match(/\b(?:ore|h\.?)?\s*([012]?\d)\s*[-–—\/→]\s*([012]?\d)\b/i);
   if(hOnly){
     const h1=Number(hOnly[1]),h2=Number(hOnly[2]);
-    if(h1>=0&&h1<=23&&h2>=0&&h2<=24&&h1!==h2) return{start:`${normHour(h1)}:00`,end:`${normHour(h2)}:00`};
+    const dateRanges=[...seg.matchAll(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g)];
+    const isDateToken=dateRanges.some(m=>hOnly.index>=m.index&&hOnly.index<m.index+m[0].length);
+    if(!isDateToken&&h1>=0&&h1<=23&&h2>=0&&h2<=24&&h1!==h2) return{start:`${normHour(h1)}:00`,end:`${normHour(h2)}:00`};
   }
   const comp=seg.match(/\b([012]\d)([0-5]\d)\s*[-–—\/]\s*([012]\d)([0-5]\d)\b/);
   if(comp) return{start:`${normHour(comp[1])}:${comp[2]}`,end:`${normHour(comp[3])}:${comp[4]}`};
   if(/\b(mattin\w*|matt\.?|mat\.?|m\d{0,2})\b/i.test(seg)&&!/\d{1,2}[:.,]\d{2}/.test(seg)) return{start:'08:00',end:'14:00'};
   if(/\b(pomerig\w*|pom\.?|p\d{0,2})\b/i.test(seg)&&!/\d{1,2}[:.,]\d{2}/.test(seg)) return{start:'14:00',end:'20:00'};
   if(/\b(nott\w*|not\.?|n\d{0,2})\b/i.test(seg)&&!/\d{1,2}[:.,]\d{2}/.test(seg)) return{start:'22:00',end:'06:00'};
-  if(/\b(h24|24h|guardia)\b/i.test(seg)) return{start:'08:00',end:'08:00'};
-  return{start:'',end:''};
+  if(/\b(h24|24h|guardia)\b/i.test(seg)) return{start:'08:00',end:'08:00',is24h:true};
+  return{start:'',end:'',is24h:false};
 }
 function classifySegmentDetails(seg) {
-  const{start,end}=parseTimeRangeFromText(seg); const low=seg.toLowerCase();
+  const{start,end,is24h=false}=parseTimeRangeFromText(seg); const low=seg.toLowerCase();
   let kind='shift',typeId='other',absenceCategory='licenza_ordinaria';
   if(/\b(l\.?\s*937|r\.?\s*937|937|legge\s*937)\b/i.test(low)){kind='absence';absenceCategory='riposo_937';}
   else if(/\b(malatt\w*|infortun\w*|mal\.?|ml|mutua)\b/i.test(low)){kind='absence';absenceCategory='malattia';}
@@ -1736,7 +1865,7 @@ function classifySegmentDetails(seg) {
   else if(/\b(pomerig\w*|pom\.?|p\d{0,2})\b/i.test(low)) typeId='afternoon';
   else if(/\b(nott\w*|not\.?|n\d{0,2})\b/i.test(low)) typeId='night';
   if(kind==='shift'&&typeId==='other'&&start){const h=Number(start.split(':')[0]);typeId=h>=5&&h<12?'morning':h>=12&&h<19?'afternoon':'night';}
-  return{start,end,kind,typeId,absenceCategory};
+  return{start,end,is24h,kind,typeId,absenceCategory};
 }
 function resolveDateFromTokens(dayStr,monthStr,yearStr,ctxYear,ctxMonth) {
   const d=Number(dayStr); if(!d||d<1||d>31) return '';
@@ -1787,9 +1916,11 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
   const isShiftMeaningful=s=>{if(!s)return false;const{start}=parseTimeRangeFromText(s);if(start)return true;return/\b(mattin\w*|matt\.?|mat\.?|pomerig\w*|pom\.?|nott\w*|not\.?|ripos\w*|libero|off|r\.?o\.?|rip\.?|rc|rs|smont\w*|sm|ferie|licenz\w*|lic\.?|lo|ls|fe|fer|conged\w*|permess\w*|rol|recuper\w*|malatt\w*|mal\.?|ml|mutua|straordin\w*|str\.?|l\.?\s*937|r\.?\s*937|937|h24|24h|guardia|[mpnrlg]\d{0,2})\b/i.test(s);};
   const addRow=(isoDate,segText)=>{
     if(!isoDate||!isShiftMeaningful(segText)) return;
-    const{start,end,kind,typeId,absenceCategory}=classifySegmentDetails(segText);
-    const dup=state.shifts.some(s=>s.date===isoDate&&(s.start||'')===start&&(s.end||'')===end)||rows.some(r=>r.kind===kind&&r.date===isoDate&&(r.start||'')===start&&(r.end||'')===end);
-    rows.push({tempId:'row_'+rows.length+'_'+Math.random().toString(36).slice(2,6),kind,date:isoDate,start,end,typeId,absenceCategory,note:segText.replace(/\s+/g,' ').trim().slice(0,160),duplicate:dup,selected:!dup});
+    const{start,end,is24h=false,kind,typeId,absenceCategory}=classifySegmentDetails(segText);
+    const duplicate=kind==='absence'
+      ? state.absences.some(a=>normalizeImportedAbsenceCategory(a.category)===absenceCategory&&(a.startDate||a.date)<=isoDate&&(a.endDate||a.startDate||a.date)>=isoDate)||rows.some(r=>r.kind===kind&&r.date===isoDate&&normalizeImportedAbsenceCategory(r.absenceCategory)===absenceCategory)
+      : state.shifts.some(s=>s.date===isoDate&&(s.start||'')===start&&(s.end||'')===end)||rows.some(r=>r.kind===kind&&r.date===isoDate&&(r.start||'')===start&&(r.end||'')===end);
+    rows.push({tempId:'row_'+rows.length+'_'+Math.random().toString(36).slice(2,6),kind,date:isoDate,endDate:isoDate,start,end,is24h,typeId,absenceCategory,note:segText.replace(/\s+/g,' ').trim().slice(0,160),duplicate,selected:!duplicate});
   };
 
   // Strategy D: Daily Order ("Ordine di Servizio") — Page header date (e.g. "30 novembre 2026") + Time to the LEFT of name + ASSENZE table
@@ -2022,6 +2153,7 @@ function renderImportPreviewList() {
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Data</label><input type="date" value="${r.date}" onchange="updatePreviewRowField('${r.tempId}','date',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
+      ${r.kind==='absence'?`<div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine assenza</label><input type="date" min="${r.date}" value="${r.endDate||r.date}" onchange="updatePreviewRowField('${r.tempId}','endDate',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>`:''}
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Inizio</label><input type="time" value="${r.start||''}" onchange="updatePreviewRowField('${r.tempId}','start',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine</label><input type="time" value="${r.end||''}" onchange="updatePreviewRowField('${r.tempId}','end',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Tipo</label>
@@ -2040,25 +2172,30 @@ function renderImportPreviewList() {
     <div class="text-[11px] text-[#8892a4] truncate">${escapeHTML(r.note||'')}</div>
   </div>`).join('');
 }
-function updatePreviewRowField(id,field,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r){r[field]=val;renderImportPreviewList();}}
+function updatePreviewRowField(id,field,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r){const previousDate=r.date;r[field]=val;if(field==='date'&&(!r.endDate||r.endDate===previousDate))r.endDate=val;renderImportPreviewList();}}
 function updatePreviewRowType(id,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(!r||!val)return;const[kind,sub]=val.split(':');r.kind=kind;if(kind==='absence')r.absenceCategory=sub;else r.typeId=sub;renderImportPreviewList();}
 function togglePreviewRow(id,checked){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r)r.selected=checked;}
 function removePreviewRow(id){pendingExtractedRows=pendingExtractedRows.filter(r=>r.tempId!==id);renderImportPreviewList();}
 function confirmImportedRows(){
   const sel=pendingExtractedRows.filter(r=>r.selected);
   if(!sel.length){showToast('Seleziona almeno una riga.');return;}
+  if(sel.some(r=>!isValidISODate(r.date))){showToast('Correggi le date non valide prima di importare.');return;}
   let as=0,ab=0;
   sel.forEach(r=>{
     if(r.kind==='absence'){
-      const catMap={ferie:'licenza_ordinaria',leave:'licenza_ordinaria',licenza:'licenza_ordinaria',permesso:'riposo',permit:'riposo',sick:'malattia',overtime:'straordinari'};
-      const mappedCat=catMap[r.absenceCategory]||r.absenceCategory||'licenza_ordinaria';
-      state.absences.push({id:'abs_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),category:mappedCat,type:getAbsenceCategoryLabel(mappedCat),startDate:r.date,endDate:r.date,days:1,hours:0,notes:r.note||'Importato'});
+      const mappedCat=normalizeImportedAbsenceCategory(r.absenceCategory);
+      const endDate=isValidISODate(r.endDate)&&r.endDate>=r.date?r.endDate:r.date;
+      const days=Math.max(1,Math.round((Date.parse(`${endDate}T00:00:00Z`)-Date.parse(`${r.date}T00:00:00Z`))/86400000)+1);
+      const hours=mappedCat==='straordinari'?(Number(r.hours)||calcShiftDurationHours(r.start,r.end,r.is24h)):0;
+      state.absences.push({id:'abs_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),category:mappedCat,type:getAbsenceCategoryLabel(mappedCat),startDate:r.date,endDate,days,hours,notes:r.note||'Importato'});
       ab++;
     } else {
-      state.shifts.push({id:'sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),date:r.date,typeId:r.typeId||'other',start:r.start||'',end:r.end||'',location:state.profile.department||'',notes:r.note||'Importato',color:''});
+      state.shifts.push({id:'sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),date:r.date,typeId:r.typeId||'other',start:r.start||'',end:r.end||'',is24h:!!r.is24h,location:state.profile.department||'',notes:r.note||'Importato',color:''});
       as++;
     }
   });
+  if(pendingImportedDocument){state.importedDocs.unshift({...pendingImportedDocument,importedCount:sel.length});state.importedDocs=state.importedDocs.slice(0,20);}
+  pendingImportedDocument=null;
   pendingExtractedRows=[];saveState();renderCurrentView();showToast(`Importati ${as} turni e ${ab} assenze.`);
 }
 function inspectSavedDoc(docId){
@@ -2132,7 +2269,7 @@ function renderAbsencesView() {
       <div class="saas-card p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-[10px] font-semibold tracking-wider text-emerald-400 uppercase">DETRAZIONE LICENZA ORDINARIA</div>
+            <div class="text-[10px] font-semibold tracking-wider text-emerald-400 uppercase">${t('ordinaryLeaveDeduction')}</div>
             <h2 class="text-base font-bold text-white mt-0.5">Licenza ordinaria</h2>
           </div>
           <button onclick="openLeaveAllowanceModal()" class="text-xs text-[#d4f824] hover:underline font-semibold">Imposta giorni</button>
@@ -2160,7 +2297,7 @@ function renderAbsencesView() {
       <div class="saas-card p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-[10px] font-semibold tracking-wider text-violet-400 uppercase">DETRAZIONE LEGGE 937</div>
+            <div class="text-[10px] font-semibold tracking-wider text-violet-400 uppercase">${t('law937Deduction')}</div>
             <h2 class="text-base font-bold text-white mt-0.5">Riposo Legge 937</h2>
           </div>
           <button onclick="openLeaveAllowanceModal()" class="text-xs text-violet-300 hover:underline font-semibold">Imposta giorni</button>
@@ -2207,7 +2344,7 @@ function renderAbsencesView() {
             </div>
             <div class="text-xs text-[#8892a4] mt-1">${formatDateIT(ab.startDate)}${ab.endDate&&ab.endDate!==ab.startDate?' → '+formatDateIT(ab.endDate):''} · ${isOt?formatHours(ab.hours):(ab.days||1)+' gg'}${ab.notes?' · '+escapeHTML(ab.notes):''}</div>
           </div>
-          <button onclick="deleteAbsence('${ab.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 text-xs">${t('deleteBtn')}</button>
+          <button onclick="deleteAbsence(${inlineJSArg(ab.id)})" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 text-xs">${t('deleteBtn')}</button>
         </div>`;
       }).join('')}</div>`}
     </div>
@@ -2324,7 +2461,7 @@ function saveAbsenceForm(e){
   saveState();closeModal();renderCurrentView();
   showToast(cat==='licenza_ordinaria'?'Licenza ordinaria detratta dal saldo.':(cat==='riposo_937'?'Riposo L. 937 detratto dal saldo 937.':'Registrazione salvata.'));
 }
-function deleteAbsence(id){state.absences=state.absences.filter(a=>a.id!==id);saveState();renderCurrentView();showToast('Voce eliminata.');}
+function deleteAbsence(id){if(!confirm(state.lang==='en'?'Delete this absence?':'Eliminare questa assenza?'))return;state.absences=state.absences.filter(a=>a.id!==id);saveState();renderCurrentView();showToast('Voce eliminata.');}
 
 // ============================================================
 // INCOMES
@@ -2345,8 +2482,8 @@ function renderIncomesView(){
       <div class="flex items-center justify-between"><h2 class="text-base font-semibold text-white">${t('incHistoryTitle')}</h2><button onclick="navigate('riepilogo')" class="text-xs text-[#9aa4b6] hover:text-white">${t('compareByMonthLink')}</button></div>
       ${state.incomes.length===0?`<div class="dashed-empty py-8 px-4 text-center"><div class="text-sm text-[#cbd5e1]">${t('noIncome')}</div><div class="text-xs text-[#8892a4] mt-1">${t('noIncomeHint')}</div></div>`:`<div class="space-y-2">${state.incomes.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(inc=>`
         <div class="p-3.5 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between gap-3">
-          <div><div class="text-sm font-semibold text-white">${escapeHTML(inc.title||'Entrata')} ${inc.recurringMonthly?`<span class="ml-1.5 text-[10px] px-2 py-0.5 rounded-full bg-[#d4f824]/15 text-[#d4f824]">Ricorrente</span>`:''}</div><div class="text-xs text-[#8892a4]">${formatDateIT(inc.date)} · ${escapeHTML(inc.kind||'Stipendio')}</div></div>
-          <div class="flex items-center gap-3"><span class="text-sm font-bold text-[#22c55e]">+${formatCurrency(inc.amount)}</span><button onclick="deleteIncome('${inc.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs">${t('deleteBtn')}</button></div>
+          <div><div class="text-sm font-semibold text-white">${escapeHTML(inc.title||'Entrata')} ${inc.recurringMonthly?`<span class="ml-1.5 text-[10px] px-2 py-0.5 rounded-full bg-[#d4f824]/15 text-[#d4f824]">Ricorrente</span>`:''}${inc.validTo?`<span class="ml-1.5 text-[10px] px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-300">Terminata ${formatDateIT(inc.validTo)}</span>`:''}</div><div class="text-xs text-[#8892a4]">${formatDateIT(inc.date)} · ${escapeHTML(inc.kind||'Stipendio')}</div></div>
+          <div class="flex items-center gap-3"><span class="text-sm font-bold text-[#22c55e]">+${formatCurrency(inc.amount)}</span>${!inc.validTo?`<button onclick="deleteIncome(${inlineJSArg(inc.id)})" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs">${t('deleteBtn')}</button>`:''}</div>
         </div>`).join('')}</div>`}
     </div>
   </div>`;
@@ -2363,7 +2500,13 @@ function openIncomeModal(){openModal(`<div class="flex items-center justify-betw
   <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-[#1c222e] text-xs font-semibold text-slate-300">Annulla</button><button type="submit" class="lime-btn px-4 py-2 rounded-xl text-xs">Salva</button></div>
 </form>`);}
 function saveIncomeForm(e){e.preventDefault();const fd=new FormData(e.target);state.incomes.push({id:'inc_'+Date.now(),title:(fd.get('title')||'').trim(),amount:Number(fd.get('amount'))||0,date:fd.get('date'),kind:fd.get('kind'),recurringMonthly:fd.get('recurringMonthly')==='on'});saveState();closeModal();renderCurrentView();showToast('Entrata salvata.');}
-function deleteIncome(id){state.incomes=state.incomes.filter(i=>i.id!==id);saveState();renderCurrentView();showToast('Entrata eliminata.');}
+function deleteIncome(id){
+  if(!confirm(state.lang==='en'?'Remove this income entry?':'Eliminare questa entrata?'))return;
+  const entry=state.incomes.find(i=>i.id===id);
+  if(entry?.recurringMonthly) entry.validTo=toISODate(new Date());
+  else state.incomes=state.incomes.filter(i=>i.id!==id);
+  saveState();renderCurrentView();showToast('Entrata eliminata.');
+}
 
 // ============================================================
 // EXPENSES
@@ -2372,7 +2515,8 @@ function getFilteredExpenses(){
   return state.expenses.filter(exp=>{
     if(expenseFilterType==='single'&&exp.recurringMonthly) return false;
     if(expenseFilterType==='recurring'&&!exp.recurringMonthly) return false;
-    if(expenseFilterMonth&&exp.date&&!exp.date.startsWith(expenseFilterMonth)&&!exp.recurringMonthly) return false;
+    if(expenseFilterMonth&&exp.recurringMonthly){const [year,month]=expenseFilterMonth.split('-').map(Number);if(!isExpenseActiveInMonth(exp,year,month-1))return false;}
+    else if(expenseFilterMonth&&exp.date&&!exp.date.startsWith(expenseFilterMonth)) return false;
     if(expenseFilterCategory!=='ALL'&&exp.category!==expenseFilterCategory) return false;
     if(expenseSearchQuery.trim()){const q=expenseSearchQuery.trim().toLowerCase();if(!(exp.description||'').toLowerCase().includes(q)&&!(exp.category||'').toLowerCase().includes(q)) return false;}
     return true;
@@ -2380,7 +2524,7 @@ function getFilteredExpenses(){
 }
 function handleExpenseSearchInput(el){expenseSearchQuery=el.value;const c=document.getElementById('expenses-list-container');if(c)c.innerHTML=renderExpensesListHtml(getFilteredExpenses());}
 function renderExpensesView(){
-  const now=new Date(),yr=now.getFullYear(),m=getMonthMetrics(yr,now.getMonth()),yt=getAnnualExpensesTotal(yr),fil=getFilteredExpenses(),ft=fil.reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const now=new Date(),yr=now.getFullYear(),m=getMonthMetrics(yr,now.getMonth()),yt=getAnnualExpensesTotal(yr),fil=getFilteredExpenses(),ft=fil.reduce((s,e)=>s+(e.recurringMonthly?getExpenseMonthlyEquivalent(e):(Number(e.amount)||0)),0);
   const recActive=state.expenses.filter(e=>e.recurringMonthly&&(!e.status||e.status==='active'));
   const recMonthly=recActive.reduce((s,e)=>s+getExpenseMonthlyEquivalent(e),0);
   return `<div class="space-y-5">
@@ -2430,12 +2574,12 @@ function renderExpensesListHtml(filtered){
           ${exp.description?`<span class="text-xs font-normal text-[#8892a4]">· ${escapeHTML(exp.description)}</span>`:''}
           ${exp.recurringMonthly?`<span class="text-[10px] px-2 py-0.5 rounded-full ${st==='active'?'bg-emerald-500/15 text-emerald-300':st==='paused'?'bg-amber-500/15 text-amber-300':'bg-rose-500/15 text-rose-300'}">${freqLabels[exp.frequency||'monthly']||'Ricorrente'} · ${statusLabels[st]||st}</span>`:''}
         </div>
-        <div class="text-xs text-[#8892a4]">${formatDateIT(exp.date)}${exp.nextDate?` · Prossimo rinnovo: ${formatDateIT(exp.nextDate)}`:''}</div>
+        <div class="text-xs text-[#8892a4]">${formatDateIT(exp.date)}${exp.recurringMonthly?` · Prossimo rinnovo: ${formatDateIT(getNextRenewalDate(exp))}`:''}</div>
       </div>
       <div class="flex items-center gap-2.5">
         <span class="text-sm font-bold text-rose-400">-${formatCurrency(exp.amount)}</span>
-        ${exp.recurringMonthly?`<button onclick="cycleExpenseStatus('${exp.id}')" class="px-2.5 py-1.5 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] text-slate-200 text-xs">Stato</button>`:''}
-        <button onclick="deleteExpense('${exp.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs">${t('deleteBtn')}</button>
+        ${exp.recurringMonthly?`<button onclick="cycleExpenseStatus(${inlineJSArg(exp.id)})" class="px-2.5 py-1.5 rounded-lg bg-[#1a202c] hover:bg-[#242c3d] text-slate-200 text-xs">Stato</button>`:''}
+        <button onclick="deleteExpense(${inlineJSArg(exp.id)})" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs">${t('deleteBtn')}</button>
       </div>
     </div>`;
   }).join('')}</div>`;
@@ -2478,6 +2622,9 @@ function saveExpenseForm(e){
   e.preventDefault();
   const fd=new FormData(e.target);
   const isRec=fd.get('entryType')==='recurring';
+  const recurrenceStart=fd.get('date');
+  const requestedNextDate=fd.get('nextDate');
+  const nextDate=requestedNextDate&&requestedNextDate>=recurrenceStart?requestedNextDate:recurrenceStart;
   state.expenses.push({
     id:'exp_'+Date.now(),
     amount:Number(fd.get('amount'))||0,
@@ -2488,16 +2635,31 @@ function saveExpenseForm(e){
     isSubscription:isRec,
     frequency:isRec?(fd.get('frequency')||'monthly'):'single',
     status:isRec?(fd.get('status')||'active'):'active',
-    nextDate:isRec?(fd.get('nextDate')||''):'',
+    initialStatus:isRec?(fd.get('status')||'active'):'active',
+    statusHistory:[],
+    nextDate:isRec?nextDate:'',
   });
   saveState();closeModal();renderCurrentView();showToast(isRec?'Abbonamento / uscita ricorrente salvata.':'Uscita registrata.');
 }
 function cycleExpenseStatus(id){
-  const o=['active','paused','cancelled'];
-  state.expenses=state.expenses.map(e=>e.id!==id?e:{...e,status:o[(o.indexOf(e.status||'active')+1)%o.length]});
+  const o=['active','paused','cancelled'],today=toISODate(new Date());
+  state.expenses=state.expenses.map(e=>{
+    if(e.id!==id)return e;
+    const status=o[(o.indexOf(e.status||'active')+1)%o.length];
+    return{...e,status,statusHistory:[...(Array.isArray(e.statusHistory)?e.statusHistory:[]),{date:today,status}]};
+  });
   saveState();renderCurrentView();
 }
-function deleteExpense(id){state.expenses=state.expenses.filter(e=>e.id!==id);saveState();renderCurrentView();showToast('Uscita eliminata.');}
+function deleteExpense(id){
+  if(!confirm(state.lang==='en'?'Remove this expense? Recurring entries will remain in past totals.':'Eliminare questa uscita? Le ricorrenze restano nei totali storici.'))return;
+  const expense=state.expenses.find(e=>e.id===id);
+  if(expense?.recurringMonthly){
+    const today=toISODate(new Date());
+    expense.status='cancelled';
+    expense.statusHistory=[...(Array.isArray(expense.statusHistory)?expense.statusHistory:[]),{date:today,status:'cancelled'}];
+  } else state.expenses=state.expenses.filter(e=>e.id!==id);
+  saveState();renderCurrentView();showToast('Uscita eliminata.');
+}
 function openShortcutsModal(){openModal(`<div class="flex items-center justify-between mb-4"><h3 class="text-lg font-bold text-white">Personalizza scorciatoie</h3><button onclick="closeModal()" class="text-[#8892a4] hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button></div>
 <form onsubmit="saveShortcutsForm(event)" class="space-y-3">
   ${state.shortcuts.map((sc,i)=>`<div class="p-3 rounded-xl bg-[#11151d] border border-[#232936] grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -2519,12 +2681,13 @@ function renderSummaryView(){
   for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),md=getMonthMetrics(d.getFullYear(),d.getMonth()),out=md.expenses;m12.push({label:d.toLocaleDateString(state.lang==='en'?'en-US':'it-IT',{month:'short',year:'2-digit'}).replace('.',''),income:md.income,out,balance:md.income-out});}
   const max12=Math.max(100,...m12.map(x=>Math.max(x.income,x.out)));
   const catTot={};
-  state.expenses.forEach(exp=>{
-    if(!exp.date)return;if(exp.status&&exp.status!=='active')return;const[ey,em]=exp.date.split('-').map(Number);const cat=exp.category||'Altro';
-    const monthlyVal=getExpenseMonthlyEquivalent(exp);
-    if(exp.recurringMonthly){const cnt=ey<yr?12:ey===yr?Math.max(0,12-(em-1)):0;if(cnt>0)catTot[cat]=(catTot[cat]||0)+monthlyVal*cnt;}
-    else if(ey===yr)catTot[cat]=(catTot[cat]||0)+monthlyVal;
-  });
+  for(let month=0;month<=getAnnualMonthLimit(yr);month++){
+    state.expenses.forEach(exp=>{
+      if(!isExpenseActiveInMonth(exp,yr,month))return;
+      const cat=exp.category||'Altro';
+      catTot[cat]=(catTot[cat]||0)+getExpenseMonthlyEquivalent(exp);
+    });
+  }
   const cats=Object.entries(catTot).sort((a,b)=>b[1]-a[1]),maxCat=Math.max(1,...cats.map(x=>x[1]));
   return `<div class="space-y-5">
     <div><div class="text-[11px] font-semibold tracking-wider text-[#8892a4] uppercase">${t('sumEyebrow')}</div><h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">${t('sumTitle')}</h1></div>
@@ -2590,7 +2753,7 @@ function renderSettings(){
       <div class="flex flex-wrap gap-2">
         ${state.expenseCategories.map(c=>`<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#11151d] border border-[#232936] text-xs text-slate-200">
           <span>${escapeHTML(c)}</span>
-          <button onclick="removeExpenseCategory('${escapeHTML(c)}')" class="text-rose-400 hover:text-rose-300 ml-1">×</button>
+          <button onclick="removeExpenseCategory(${inlineJSArg(c)})" class="text-rose-400 hover:text-rose-300 ml-1">×</button>
         </div>`).join('')}
       </div>
     </div>
