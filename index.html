@@ -2057,12 +2057,13 @@ function lineMatchesTargetName(line, targetName) {
 }
 function parseItalianWrittenDate(txt) {
   if (!txt) return '';
+  const normalizedText = String(txt).replace(/[|]/g, ' ');
   const mn = {
     gennaio:1, febbraio:2, marzo:3, aprile:4, maggio:5, giugno:6,
     luglio:7, agosto:8, settembre:9, ottobre:10, novembre:11, dicembre:12,
     gen:1, feb:2, mar:3, apr:4, mag:5, giu:6, lug:7, ago:8, set:9, ott:10, nov:11, dic:12
   };
-  const m = String(txt).toLowerCase().match(/\b(\d{1,2})\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\s+(20\d{2})\b/i);
+  const m = normalizedText.toLowerCase().match(/\b(\d{1,2})\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\s+(20\d{2})\b/i);
   if (!m) return '';
   const monthNum = mn[m[2].toLowerCase()];
   if (!monthNum) return '';
