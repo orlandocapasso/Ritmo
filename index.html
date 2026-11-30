@@ -874,8 +874,8 @@ function renderDashboard() {
 
     ${w.showKpis ? `<div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
       ${[
-        {label:t('monthBalance'), val:formatCurrency(metrics.balance), sub:t('monthBalanceSub'), color:metrics.balance>=0?'text-[var(--accent-lime)]':'text-rose-400', icon:'calendar', route:'riepilogo'},
-        {label:t('monthIncome'), val:formatCurrency(metrics.income), sub:t('monthIncomeSub'), color:'text-[var(--accent-lime)]', icon:'trending-up', route:'entrate'},
+        {label:t('monthBalance'), val:formatCurrency(metrics.balance), sub:t('monthBalanceSub'), color:metrics.balance>=0?'text-[#22c55e]':'text-rose-400', icon:'calendar', route:'riepilogo'},
+        {label:t('monthIncome'), val:formatCurrency(metrics.income), sub:t('monthIncomeSub'), color:'text-[#22c55e]', icon:'trending-up', route:'entrate'},
         {label:t('monthExpenses'), val:`-${formatCurrency(metrics.expenses)}`, sub:`${metrics.expensesCount} ${t('movementsLabel')} · ${metrics.activeRecurringCount} ricorr.`, color:'text-rose-400', icon:'credit-card', route:'spese'},
         {label:t('leaveRemaining'), val:`${leaveStats.remaining} gg`, sub:leaveStats.total>0?t('leaveBalanceSummary').replace('{total}',leaveStats.total).replace('{used}',leaveStats.used):t('leaveAllowanceSetup'), color:leaveStats.total===0?'text-slate-300':(leaveStats.remaining>0?'text-[#d4f824]':'text-rose-400'), icon:'umbrella', route:'assenze'},
         {label:t('workedHours'), val:formatHours(metrics.workedHours), sub:`${metrics.shiftsCount} ${t('shiftsInMonthLabel')}`, color:'text-white', icon:'clock', route:'turni'},
@@ -2285,7 +2285,7 @@ function renderAbsencesView() {
           </div>
           <div class="p-3 rounded-xl bg-[#11151d] border border-[#232936]">
             <div class="text-[10px] text-[#8892a4] uppercase font-semibold">Rimanenti</div>
-            <div class="text-lg sm:text-xl font-bold mt-1 ${leaveStats.remaining > 0 ? 'text-[#d4f824]' : 'text-[var(--accent-lime)]'}">${leaveStats.remaining} gg</div>
+            <div class="text-lg sm:text-xl font-bold mt-1 text-[#22c55e]">${leaveStats.remaining} gg</div>
           </div>
         </div>
         <div class="space-y-1">
@@ -2313,7 +2313,7 @@ function renderAbsencesView() {
           </div>
           <div class="p-3 rounded-xl bg-[#11151d] border border-[#232936]">
             <div class="text-[10px] text-[#8892a4] uppercase font-semibold">Rimanenti</div>
-            <div class="text-lg sm:text-xl font-bold mt-1 ${law937Stats.remaining > 0 ? 'text-violet-300' : 'text-[#06ff00]'}">${law937Stats.remaining} gg</div>
+            <div class="text-lg sm:text-xl font-bold mt-1 ${law937Stats.remaining > 0 ? 'text-violet-300' : 'text-[#22c55e]'}">${law937Stats.remaining} gg</div>
           </div>
         </div>
         <div class="space-y-1">
