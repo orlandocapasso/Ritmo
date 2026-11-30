@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  parseTimeRangeFromText,
   calcShiftDurationHours,
   isIncomeActiveInMonth,
   getExpenseMonthlyEquivalent,
@@ -12,6 +13,16 @@ test('shift duration handles ordinary, overnight, invalid, and 24-hour shifts', 
   assert.equal(calcShiftDurationHours('22:00', '06:00'), 8);
   assert.equal(calcShiftDurationHours('08:00', '08:00', true), 24);
   assert.equal(calcShiftDurationHours('', '08:00'), 0);
+});
+
+test('time parser distinguishes PDF date cells from shift ranges', () => {
+  assert.deepEqual(parseTimeRangeFromText('12/11/2026'), { start: '', end: '', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('12/11', { referenceDate: '2026-11-12' }), { start: '', end: '', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('06/12'), { start: '06:00', end: '12:00', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('18/24'), { start: '18:00', end: '00:00', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('08:00-14:30'), { start: '08:00', end: '14:30', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('Guardia 24h'), { start: '08:00', end: '08:00', is24h: true });
+  assert.equal(calcShiftDurationHours('08:00', '08:00', true), 24);
 });
 
 test('recurring income respects start and end months', () => {
