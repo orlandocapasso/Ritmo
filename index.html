@@ -146,6 +146,28 @@
         backdrop-filter: blur(30px) saturate(190%);
         box-shadow: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 -1px 0 rgb(255 255 255 / .07), 0 12px 32px rgb(0 0 0 / .48), 0 0 24px rgb(212 248 36 / .08) !important;
         isolation: isolate;
+        overflow: hidden;
+        transition: padding .32s cubic-bezier(.2,.8,.2,1), bottom .32s cubic-bezier(.2,.8,.2,1), border-radius .32s cubic-bezier(.2,.8,.2,1), box-shadow .32s ease;
+      }
+      #mobile-bottom-nav::before {
+        content: "";
+        position: absolute;
+        z-index: 0;
+        top: 4px;
+        bottom: 4px;
+        left: 0;
+        width: var(--tab-width, 0px);
+        transform: translateX(var(--tab-left, 4px));
+        border: 1px solid rgb(255 255 255 / .24);
+        border-radius: 19px;
+        background: linear-gradient(145deg, rgb(255 255 255 / .25), rgb(255 255 255 / .09));
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / .36), inset 0 -1px 0 rgb(255 255 255 / .06), 0 5px 14px -9px rgb(255 255 255 / .55);
+        opacity: 0;
+        pointer-events: none;
+      }
+      #mobile-bottom-nav.indicator-ready::before {
+        opacity: 1;
+        transition: transform .48s cubic-bezier(.22,1,.36,1), width .36s cubic-bezier(.22,1,.36,1), opacity .2s ease;
       }
       #mobile-bottom-nav::after {
         inset: 1px;
@@ -163,9 +185,31 @@
       }
       #mobile-bottom-nav button.mobile-nav-active {
         color: var(--accent-lime) !important;
-        border-color: rgb(255 255 255 / .22) !important;
-        background: linear-gradient(145deg, rgb(255 255 255 / .22), rgb(255 255 255 / .09)) !important;
-        box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -1px 0 rgb(255 255 255 / .06), 0 5px 14px -9px rgb(255 255 255 / .45) !important;
+        border-color: transparent !important;
+        background: transparent !important;
+        box-shadow: none !important;
+      }
+      #mobile-bottom-nav.is-minimized {
+        padding-top: 3px !important;
+        padding-bottom: 3px !important;
+        border-radius: 22px !important;
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 8px 22px rgb(0 0 0 / .42) !important;
+      }
+      #mobile-bottom-nav.is-minimized button {
+        min-height: 38px;
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+      }
+      #mobile-bottom-nav.is-minimized button span {
+        max-height: 0;
+        margin-top: 0;
+        opacity: 0;
+        transform: translateY(4px);
+        overflow: hidden;
+      }
+      #mobile-bottom-nav button span {
+        max-height: 14px;
+        transition: max-height .24s ease, margin .24s ease, opacity .2s ease, transform .24s ease;
       }
       #mobile-bottom-nav button:focus-visible {
         outline: 2px solid var(--accent-lime);
@@ -182,7 +226,19 @@
 
     @media (prefers-reduced-transparency: reduce) {
       #mobile-bottom-nav { background-image: none !important; }
+      #mobile-bottom-nav::before { background: rgb(48 54 66 / .96); }
     }
+    @media (prefers-reduced-motion: reduce) {
+      #mobile-bottom-nav, #mobile-bottom-nav::before, #mobile-bottom-nav button span {
+        transition-duration: .01ms !important;
+      }
+      .route-transition-in { animation: none !important; }
+    }
+    @keyframes liquid-route-enter {
+      from { opacity: 0; transform: translateY(8px) scale(.994); filter: blur(3px); }
+      to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+    .route-transition-in { animation: liquid-route-enter .34s cubic-bezier(.22,1,.36,1) both; }
 
     .modal-backdrop {
       background-color: rgb(5 7 11 / .45) !important;
@@ -835,9 +891,41 @@ const NAV_ITEMS = [
   { id:'impostazioni',  icon:'settings',     key:'nav_impostazioni', mobile:false },
 ];
 
-function navigate(routeId) { currentRoute = routeId; renderCurrentView(); window.scrollTo({top:0,behavior:'smooth'}); }
+function navigate(routeId) {
+  if (currentRoute !== routeId) {
+    currentRoute = routeId;
+    renderCurrentView({ animate: true });
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 function setLanguage(lang) { state.lang = lang==='en'?'en':'it'; saveState(); updateChromeLabels(); renderCurrentView(); }
 function toggleLanguageQuick() { setLanguage(state.lang==='it'?'en':'it'); }
+
+let lastMobileTabScrollY = 0;
+function syncMobileTabIndicator() {
+  const nav = document.getElementById('mobile-bottom-nav');
+  const activeButton = nav?.querySelector('button[aria-current="page"]');
+  if (!nav || !activeButton) return;
+  const navRect = nav.getBoundingClientRect();
+  const buttonRect = activeButton.getBoundingClientRect();
+  nav.style.setProperty('--tab-left', `${buttonRect.left - navRect.left}px`);
+  nav.style.setProperty('--tab-width', `${buttonRect.width}px`);
+  nav.classList.add('indicator-ready');
+}
+function updateMobileTabBarOnScroll() {
+  const nav = document.getElementById('mobile-bottom-nav');
+  if (!nav) return;
+  const scrollY = Math.max(0, window.scrollY || 0);
+  const delta = scrollY - lastMobileTabScrollY;
+  if (window.innerWidth > 1023 || scrollY < 24 || delta < -5) {
+    nav.classList.remove('is-minimized');
+  } else if (scrollY > 48 && delta > 4) {
+    nav.classList.add('is-minimized');
+  }
+  lastMobileTabScrollY = scrollY;
+}
+window.addEventListener('scroll', updateMobileTabBarOnScroll, { passive: true });
+window.addEventListener('resize', () => requestAnimationFrame(syncMobileTabIndicator), { passive: true });
 
 function updateChromeLabels() {
   document.documentElement.lang=state.lang==='en'?'en':'it';
@@ -877,11 +965,12 @@ function updateChromeLabels() {
       <span class="text-[9px] font-medium mt-0.5 truncate max-w-full">${item.id==='dashboard'?'Home':t(item.key)}</span>
     </button>`;
   }).join('');
+  requestAnimationFrame(syncMobileTabIndicator);
 
   if (window.lucide) lucide.createIcons();
 }
 
-function renderCurrentView() {
+function renderCurrentView({ animate = false } = {}) {
   updateChromeLabels();
   const main = document.getElementById('app-main');
   switch (currentRoute) {
@@ -894,6 +983,12 @@ function renderCurrentView() {
     case 'riepilogo':     main.innerHTML = renderSummaryView(); break;
     case 'impostazioni':  main.innerHTML = renderSettings(); break;
     default:              main.innerHTML = renderDashboard();
+  }
+  if (animate) {
+    main.classList.remove('route-transition-in');
+    void main.offsetWidth;
+    main.classList.add('route-transition-in');
+    window.setTimeout(() => main.classList.remove('route-transition-in'), 360);
   }
   updateStorageWarning();
   if (window.lucide) lucide.createIcons();
