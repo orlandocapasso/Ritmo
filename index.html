@@ -450,7 +450,7 @@ const I18N = {
     todayUpcomingTitle:'Oggi e prossimi turni', openCalendar:'Calendario',
     noShiftToday:'Nessun turno registrato per oggi.', addShiftCta:'Aggiungi un turno',
     noOtherShift:'Nessun altro turno in programma.',
-    restDaysInMonth:'Giorni di riposo nel mese',
+    restDaysInMonth:'Giorni di riposo nel mese', allDayRest:'Riposo · tutto il giorno',
     remindersTitle:'Promemoria', next24hBadge:'Prossime 24 ore',
     shiftReminders:'Promemoria turni', renewalReminders:'Promemoria rinnovi',
     noShift24h:'Nessun turno nelle prossime 24 ore.',
@@ -535,7 +535,7 @@ const I18N = {
     todayUpcomingTitle:'Today & upcoming shifts', openCalendar:'Calendar',
     noShiftToday:'No shift scheduled for today.', addShiftCta:'Add a shift',
     noOtherShift:'No other upcoming shift.',
-    restDaysInMonth:'Rest days this month',
+    restDaysInMonth:'Rest days this month', allDayRest:'Rest · all day',
     remindersTitle:'Reminders', next24hBadge:'Next 24 hours',
     shiftReminders:'Shift reminders', renewalReminders:'Renewal reminders',
     noShift24h:'No shift in the next 24 hours.',
@@ -770,6 +770,8 @@ function formatCurrency(val) {
 }
 function formatHours(h) { return `${Math.round((Number(h)||0)*10)/10}h`; }
 function getShiftType(id) { return state.shiftTypes.find(s => s.id === id) || state.shiftTypes[state.shiftTypes.length-1]; }
+function getShiftTimeLabel(shift) { return shift.typeId==='rest' ? t('allDayRest') : `${shift.start||'—'} – ${shift.end||'—'}`; }
+
 function hasDuplicateShift(shift) {
   return state.shifts.some(s=>s.date===shift.date&&(s.start||'')===(shift.start||'')&&(s.end||'')===(shift.end||'')&&!!s.is24h===!!shift.is24h);
 }
@@ -1146,10 +1148,10 @@ function renderDashboard() {
             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span>
             <div class="truncate">
               <div class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHTML(st.label)} ${s.location?`· ${escapeHTML(s.location)}`:''}</div>
-              <div class="text-[11px] text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div>
+              <div class="text-[11px] text-[#8892a4]">${escapeHTML(getShiftTimeLabel(s))}</div>
             </div>
           </div>
-          <span class="text-xs font-semibold text-[#d4f824] shrink-0">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>
+          ${s.typeId==='rest'?'':`<span class="text-xs font-semibold text-[#d4f824] shrink-0">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>`}
         </div>`;
       }).join('')}</div>`}
       <div class="pt-2 border-t border-[#232936]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[#8892a4]">
@@ -1374,7 +1376,7 @@ function renderCalendarView() {
         <button onclick="openShiftModal(null,'${selectedISO}')" class="lime-btn px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i><span>${t('addShiftCta')}</span></button>
       </div>
       ${selShifts.length===0&&selAbs.length===0?`<div class="dashed-empty py-5 text-center text-xs text-[#8892a4]">${t('noShiftDay')}</div>`:`<div class="space-y-2">
-        ${selShifts.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span><div class="truncate"><div class="text-xs font-bold text-white truncate">${escapeHTML(st.label)}</div><div class="text-[11px] text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span></div>`;}).join('')}
+        ${selShifts.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span><div class="truncate"><div class="text-xs font-bold text-white truncate">${escapeHTML(st.label)}</div><div class="text-[11px] text-[#8892a4]">${escapeHTML(getShiftTimeLabel(s))}</div></div></div>${s.typeId==='rest'?'':`<span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>`}</div>`;}).join('')}
         ${selAbs.map(ab=>`<div onclick="navigate('assenze')" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><span class="px-2 py-0.5 rounded text-xs font-semibold ${getAbsenceBadgeStyle(ab.category)}">${escapeHTML(ab.type)}</span><span class="text-xs text-[#8892a4]">${ab.days||1}g</span></div>`).join('')}
       </div>`}
     </div>`;
@@ -1398,7 +1400,7 @@ function renderCalendarView() {
     gridHtml=`<div class="space-y-3">
       <div class="flex items-center justify-between"><div class="text-sm font-semibold text-white">${formatDateIT(iso)}</div><button onclick="openShiftModal(null,'${iso}')" class="lime-btn px-3 py-1.5 rounded-xl text-xs">${t('addShiftCta')}</button></div>
       ${ds.length===0&&da.length===0?`<div class="dashed-empty py-10 text-center text-sm text-[#8892a4]">${t('noShiftDay')}</div>`:`<div class="space-y-2">
-        ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-3 h-3 rounded-full" style="background:${s.color||st.color}"></span><div><div class="text-sm font-bold text-white">${escapeHTML(st.label)}</div><div class="text-xs text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span></div>`}).join('')}
+        ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-3 h-3 rounded-full" style="background:${s.color||st.color}"></span><div><div class="text-sm font-bold text-white">${escapeHTML(st.label)}</div><div class="text-xs text-[#8892a4]">${escapeHTML(getShiftTimeLabel(s))}</div></div></div>${s.typeId==='rest'?'':`<span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>`}</div>`}).join('')}
         ${da.map(ab=>`<div onclick="navigate('assenze')" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer"><span class="px-2 py-0.5 rounded text-xs font-semibold ${getAbsenceBadgeStyle(ab.category)}">${escapeHTML(ab.type)}</span></div>`).join('')}
       </div>`}
     </div>`;
@@ -1454,10 +1456,11 @@ function openShiftModal(shiftId=null, defaultDate=toISODate(new Date())) {
           </select>
         </div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      <div id="shift-times-section" class="grid grid-cols-2 gap-3 ${sh.typeId==='rest'?'hidden':''}">
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Ora inizio</label><input id="shift-start-input" name="start" type="time" value="${sh.start||''}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Ora fine</label><input id="shift-end-input" name="end" type="time" value="${sh.end||''}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
       </div>
+      <div id="shift-rest-note" class="${sh.typeId==='rest'?'':'hidden'} rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300">${t('allDayRest')}</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Luogo / Reparto</label><input name="location" type="text" value="${escapeHTML(sh.location||'')}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Colore</label><input name="color" type="color" value="${sh.color||getShiftType(sh.typeId).color}" class="w-full h-[38px] px-1.5 py-1 rounded-xl bg-[#0d0f14] border border-[#232936] cursor-pointer" /></div>
@@ -1485,6 +1488,9 @@ function openShiftModal(shiftId=null, defaultDate=toISODate(new Date())) {
 function onShiftTypeChange(typeId) {
   const st=getShiftType(typeId); if(!st) return;
   const si=document.getElementById('shift-start-input'), ei=document.getElementById('shift-end-input'), ci=document.querySelector('#modal-root input[name="color"]');
+  const isRest=typeId==='rest';
+  document.getElementById('shift-times-section')?.classList.toggle('hidden',isRest);
+  document.getElementById('shift-rest-note')?.classList.toggle('hidden',!isRest);
   if(si&&st.defaultStart!==undefined) si.value=st.defaultStart;
   if(ei&&st.defaultEnd!==undefined) ei.value=st.defaultEnd;
   if(ci&&st.color) ci.value=st.color;
@@ -1492,7 +1498,8 @@ function onShiftTypeChange(typeId) {
 function saveShiftForm(e, existingId) {
   e.preventDefault();
   const fd=new FormData(e.target);
-  const base={ id:existingId||('sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)), date:fd.get('date'), typeId:fd.get('typeId'), start:fd.get('start')||'', end:fd.get('end')||'', location:(fd.get('location')||'').trim(), notes:(fd.get('notes')||'').trim(), color:fd.get('color')||'', is24h:false };
+  const typeId=fd.get('typeId');
+  const base={ id:existingId||('sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)), date:fd.get('date'), typeId, start:typeId==='rest'?'':(fd.get('start')||''), end:typeId==='rest'?'':(fd.get('end')||''), location:(fd.get('location')||'').trim(), notes:(fd.get('notes')||'').trim(), color:fd.get('color')||'', is24h:false };
   if(existingId) { state.shifts=state.shifts.map(s=>s.id===existingId?{...base,is24h:!!s.is24h}:s); }
   else {
     if(hasDuplicateShift(base)){showToast('Questo turno è già presente in quella data.');return;}
@@ -1948,14 +1955,15 @@ async function analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,im
   const rows=[]; const validTypes=['morning','afternoon','night','rest','overtime','other'];
   arr.forEach((item,idx)=>{
     if(!isValidISODate(item?.date)) return;
-    const start=/^\d{2}:\d{2}$/.test(item.start)?item.start:'', end=/^\d{2}:\d{2}$/.test(item.end)?item.end:'';
     const kind=item.kind==='absence'?'absence':'shift';
     const typeId=validTypes.includes(item.typeId)?item.typeId:'other';
+    const isRestShift=kind==='shift'&&typeId==='rest';
+    const start=!isRestShift&&/^\d{2}:\d{2}$/.test(item.start)?item.start:'', end=!isRestShift&&/^\d{2}:\d{2}$/.test(item.end)?item.end:'';
     const validAbsenceCategories=['licenza','licenza_ordinaria','riposo','riposo_937','licenza_straordinaria','licenza_straordinaria_uni','licenza_straordinaria_mil','malattia','straordinari','ferie','permesso'];
     const absenceCategory=validAbsenceCategories.includes(item.absenceCategory)?item.absenceCategory:'licenza_ordinaria';
     const endDate=isValidISODate(item.endDate)&&item.endDate>=item.date?item.endDate:item.date;
     const importedHours=Number(item.hours),hours=Number.isFinite(importedHours)&&importedHours>0?importedHours:0;
-    const is24h=item.is24h===true||/\b(h24|24h|guardia)\b/i.test(String(item.note||''));
+    const is24h=!isRestShift&&(item.is24h===true||/\b(h24|24h|guardia)\b/i.test(String(item.note||'')));
     const duplicate=kind==='absence'
       ? state.absences.some(a=>normalizeImportedAbsenceCategory(a.category)===normalizeImportedAbsenceCategory(absenceCategory)&&(a.startDate||a.date)<=endDate&&(a.endDate||a.startDate||a.date)>=item.date)||rows.some(r=>r.kind===kind&&normalizeImportedAbsenceCategory(r.absenceCategory)===normalizeImportedAbsenceCategory(absenceCategory)&&r.date<=endDate&&r.endDate>=item.date)
       : state.shifts.some(s=>s.date===item.date&&(s.start||'')===start&&(s.end||'')===end)||rows.some(r=>r.kind===kind&&r.date===item.date&&(r.start||'')===start&&(r.end||'')===end);
@@ -2097,7 +2105,7 @@ function classifySegmentDetails(seg) {
   else if(/\b(pomerig\w*|pom\.?|p\d{0,2})\b/i.test(low)) typeId='afternoon';
   else if(/\b(nott\w*|not\.?|n\d{0,2})\b/i.test(low)) typeId='night';
   if(kind==='shift'&&typeId==='other'&&start){const h=Number(start.split(':')[0]);typeId=h>=5&&h<12?'morning':h>=12&&h<19?'afternoon':'night';}
-  return{start,end,is24h,kind,typeId,absenceCategory};
+  return{start:typeId==='rest'?'':start,end:typeId==='rest'?'':end,is24h:typeId==='rest'?false:is24h,kind,typeId,absenceCategory};
 }
 function resolveDateFromTokens(dayStr,monthStr,yearStr,ctxYear,ctxMonth) {
   const d=Number(dayStr); if(!d||d<1||d>31) return '';
@@ -2417,8 +2425,8 @@ function renderImportPreviewList() {
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Data</label><input type="date" value="${r.date}" onchange="updatePreviewRowField('${r.tempId}','date',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
       ${r.kind==='absence'?`<div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine assenza</label><input type="date" min="${r.date}" value="${r.endDate||r.date}" onchange="updatePreviewRowField('${r.tempId}','endDate',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>`:''}
-      <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Inizio</label><input type="time" value="${r.start||''}" onchange="updatePreviewRowField('${r.tempId}','start',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
-      <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine</label><input type="time" value="${r.end||''}" onchange="updatePreviewRowField('${r.tempId}','end',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
+      ${r.kind==='shift'&&r.typeId==='rest'?`<div class="sm:col-span-2 flex items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-300">${t('allDayRest')}</div>`:`<div><label class="block text-[10px] text-[#8892a4] mb-0.5">Inizio</label><input type="time" value="${r.start||''}" onchange="updatePreviewRowField('${r.tempId}','start',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
+      <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine</label><input type="time" value="${r.end||''}" onchange="updatePreviewRowField('${r.tempId}','end',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>`}
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Tipo</label>
         <select onchange="updatePreviewRowType('${r.tempId}',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white">
           ${state.shiftTypes.map(st=>`<option value="shift:${st.id}" ${r.kind==='shift'&&r.typeId===st.id?'selected':''}>${escapeHTML(st.label)}</option>`).join('')}
@@ -2436,7 +2444,7 @@ function renderImportPreviewList() {
   </div>`).join('');
 }
 function updatePreviewRowField(id,field,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r){const previousDate=r.date;r[field]=val;if(field==='date'&&(!r.endDate||r.endDate===previousDate))r.endDate=val;renderImportPreviewList();}}
-function updatePreviewRowType(id,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(!r||!val)return;const[kind,sub]=val.split(':');r.kind=kind;if(kind==='absence')r.absenceCategory=sub;else r.typeId=sub;renderImportPreviewList();}
+function updatePreviewRowType(id,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(!r||!val)return;const[kind,sub]=val.split(':');r.kind=kind;if(kind==='absence')r.absenceCategory=sub;else{r.typeId=sub;if(sub==='rest'){r.start='';r.end='';r.is24h=false;}}renderImportPreviewList();}
 function togglePreviewRow(id,checked){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r)r.selected=checked;}
 function removePreviewRow(id){pendingExtractedRows=pendingExtractedRows.filter(r=>r.tempId!==id);renderImportPreviewList();}
 function confirmImportedRows(){
