@@ -384,7 +384,7 @@
   </div>
 </div>
 
-<script src="./core.js"></script>
+<script src="./core.js?v=20261130-compact-shifts"></script>
 <script>
 const { calcShiftDurationHours, parseTimeRangeFromText, isIncomeActiveInMonth, getExpenseMonthlyEquivalent, isExpenseActiveInMonth } = window.RitmoCore;
 
@@ -1767,10 +1767,10 @@ async function processUploadedFile(file) {
       let pdf=null;
       if(window.pdfjsLib) {
         try {
-          pdf = await pdfjsLib.getDocument(location.protocol === 'file:' ? { data: ab, disableWorker: true } : { data: ab }).promise;
+          pdf = await pdfjsLib.getDocument(location.protocol === 'file:' ? { data: ab.slice(0), disableWorker: true } : { data: ab.slice(0) }).promise;
         } catch (_workerErr) {
           try {
-            pdf = await pdfjsLib.getDocument({ data: ab, disableWorker: true }).promise;
+            pdf = await pdfjsLib.getDocument({ data: ab.slice(0), disableWorker: true }).promise;
           } catch (_fallbackErr) {
             pdf = null;
           }
@@ -2255,7 +2255,8 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
             const score = verticalDistance * 100 + horizontalDistance;
             if (score < bestScore) {
               bestScore = score;
-              bestTime = c.str;
+              const compactLabel = /^(00|06|08|12|14|18)(06|10|12|14|16|18|20|24)$/.exec(c.str.trim());
+              bestTime = compactLabel ? `${compactLabel[1]}/${compactLabel[2]}` : c.str;
             }
           });
         });

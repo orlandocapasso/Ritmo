@@ -20,6 +20,9 @@ test('time parser distinguishes PDF date cells from shift ranges', () => {
   assert.deepEqual(parseTimeRangeFromText('12/11', { referenceDate: '2026-11-12' }), { start: '', end: '', is24h: false });
   assert.deepEqual(parseTimeRangeFromText('06/12'), { start: '06:00', end: '12:00', is24h: false });
   assert.deepEqual(parseTimeRangeFromText('18/24'), { start: '18:00', end: '00:00', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('1218'), { start: '12:00', end: '18:00', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('1824'), { start: '18:00', end: '00:00', is24h: false });
+  assert.deepEqual(parseTimeRangeFromText('20261205'), { start: '', end: '', is24h: false });
   assert.deepEqual(parseTimeRangeFromText('08:00-14:30'), { start: '08:00', end: '14:30', is24h: false });
   assert.deepEqual(parseTimeRangeFromText('Guardia 24h'), { start: '08:00', end: '08:00', is24h: true });
   assert.equal(calcShiftDurationHours('08:00', '08:00', true), 24);

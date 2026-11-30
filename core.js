@@ -22,6 +22,13 @@
       const start = toTime(explicit[1], explicit[2]), end = toTime(explicit[3], explicit[4]);
       if (start && end) return { start, end, is24h: false };
     }
+    const compactShift = /\b(00|06|08|12|14|18)(06|10|12|14|16|18|20|24)\b/.exec(text);
+    if (compactShift) {
+      const startHour = Number(compactShift[1]), endHour = Number(compactShift[2]);
+      if (endHour > startHour) {
+        return { start: `${normalizeHour(startHour)}:00`, end: `${normalizeHour(endHour)}:00`, is24h: false };
+      }
+    }
     const hours = /\b(?:ore|h\.?)?\s*([012]?\d)\s*[-–—/→]\s*([012]?\d)\b/i.exec(text);
     if (hours && !isDateToken(hours)) {
       const startHour = Number(hours[1]), endHour = Number(hours[2]);
