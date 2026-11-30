@@ -9,4 +9,5 @@ const appHtml = sourceHtml.replace(/\s*<script defer src="\/_vercel\/insights\/s
 
 await mkdir(webDirectory, { recursive: true })
 await writeFile(resolve(webDirectory, "index.html"), appHtml)
+await copyFile(resolve(projectRoot, "core.js"), resolve(webDirectory, "core.js"))
 console.log("Prepared Ritmo web assets for the iOS app.")

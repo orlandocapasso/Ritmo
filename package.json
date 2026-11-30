@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "test": "node --test core.test.cjs",
     "ios:build": "node build-ios.mjs",
     "ios:add": "cap add ios",
     "ios:sync": "npm run ios:build && cap sync ios",
