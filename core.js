@@ -1,5 +1,5 @@
 (function (root) {
-  function parseTimeRangeFromText(segment, { referenceDate = '' } = {}) {
+  function parseTimeRangeFromText(segment, { referenceDate = '', allowCompact = false } = {}) {
     const text = String(segment || '');
     const normalizeHour = hour => Number(hour) === 24 ? '00' : String(Number(hour)).padStart(2, '0');
     const toTime = (hour, minute = '00') => {
@@ -22,10 +22,11 @@
       const start = toTime(explicit[1], explicit[2]), end = toTime(explicit[3], explicit[4]);
       if (start && end) return { start, end, is24h: false };
     }
-    const compactShift = /\b(00|06|08|12|14|18)(06|10|12|14|16|18|20|24)\b/.exec(text);
-    if (compactShift) {
+    const compactShift = allowCompact && /\b(\d{2})(\d{2})\b/.exec(text);
+    const referenceYear = referenceDate.match(/^(\d{4})-/)?.[1];
+    if (compactShift && compactShift[0] !== referenceYear) {
       const startHour = Number(compactShift[1]), endHour = Number(compactShift[2]);
-      if (endHour > startHour) {
+      if (startHour <= 23 && endHour <= 24 && startHour !== endHour) {
         return { start: `${normalizeHour(startHour)}:00`, end: `${normalizeHour(endHour)}:00`, is24h: false };
       }
     }

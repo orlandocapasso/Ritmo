@@ -384,7 +384,7 @@
   </div>
 </div>
 
-<script src="./core.js?v=20261130-compact-shifts"></script>
+<script src="./core.js?v=20261130-compact-shifts-v2"></script>
 <script>
 const { calcShiftDurationHours, parseTimeRangeFromText, isIncomeActiveInMonth, getExpenseMonthlyEquivalent, isExpenseActiveInMonth } = window.RitmoCore;
 
@@ -2233,7 +2233,7 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
 
         if (!ct) {
           if (!hasRosterPersonName(ln.text)) return;
-          const timeCells = (ln.cells || []).filter(c => parseTimeRangeFromText(c.str, { referenceDate: pDate }).start);
+          const timeCells = (ln.cells || []).filter(c => parseTimeRangeFromText(c.str, { referenceDate: pDate, allowCompact: true }).start);
           const shifts = timeCells.length ? [...new Set(timeCells.map(c => c.str))] : [ln.text];
           shifts.forEach(value => addRow(pDate, `${value}${activeSectionTitle ? ' · ' + activeSectionTitle : ''}`));
           return;
@@ -2249,13 +2249,13 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
           const verticalDistance = Math.abs(candLn.y - ln.y);
           if (verticalDistance > 24) return;
           (candLn.cells || []).forEach(c => {
-            const tr = parseTimeRangeFromText(c.str, { referenceDate: pDate });
+            const tr = parseTimeRangeFromText(c.str, { referenceDate: pDate, allowCompact: true });
             if (!tr.start || (targetX !== null && c.x > targetX + 12)) return;
             const horizontalDistance = targetX === null ? 0 : Math.max(0, targetX - (c.x + (c.w || 0)));
             const score = verticalDistance * 100 + horizontalDistance;
             if (score < bestScore) {
               bestScore = score;
-              const compactLabel = /^(00|06|08|12|14|18)(06|10|12|14|16|18|20|24)$/.exec(c.str.trim());
+              const compactLabel = /^(\d{2})(\d{2})$/.exec(c.str.trim());
               bestTime = compactLabel ? `${compactLabel[1]}/${compactLabel[2]}` : c.str;
             }
           });
