@@ -2220,24 +2220,26 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
           return;
         }
 
-        // Shift row: find the cell matching targetName and the closest time-range to its LEFT (same row or 1-2 lines above)
+        // Match by visual proximity rather than line order: PDF text extraction can split a time and its name across different rows.
         const targetCells = (ln.cells || []).filter(c => lineMatchesTargetName(c.str, ct));
-        const targetX = targetCells.length ? targetCells[0].x : 9999;
+        const targetX = targetCells.length ? targetCells[0].x : null;
         let bestTime = null;
-        let bestTimeX = -1;
+        let bestScore = Infinity;
 
-        for (let back = 0; back <= 2; back++) {
-          const candLn = pLines[idx - back];
-          if (!candLn || Math.abs(candLn.y - ln.y) > 32) break;
+        pLines.forEach(candLn => {
+          const verticalDistance = Math.abs(candLn.y - ln.y);
+          if (verticalDistance > 64) return;
           (candLn.cells || []).forEach(c => {
             const tr = parseTimeRangeFromText(c.str, { referenceDate: pDate });
-            if (tr.start && c.x <= targetX + 12 && c.x >= bestTimeX) {
-              bestTimeX = c.x;
+            if (!tr.start || (targetX !== null && c.x > targetX + 12)) return;
+            const horizontalDistance = targetX === null ? 0 : Math.max(0, targetX - (c.x + (c.w || 0)));
+            const score = verticalDistance * 4 + horizontalDistance;
+            if (score < bestScore) {
+              bestScore = score;
               bestTime = c.str;
             }
           });
-          if (bestTime) break;
-        }
+        });
 
         if (bestTime) {
           addRow(pDate, `${bestTime}${activeSectionTitle ? ' · ' + activeSectionTitle : ''}`);
