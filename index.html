@@ -704,6 +704,111 @@ let state = { lang: localStorage.getItem('ritmo_v1_lang') || 'it', ...createEmpt
 
 function t(key) { return (I18N[state.lang]?.[key]) || I18N.it[key] || key; }
 
+const EN_UI_TEXT = {
+  'Profilo':'Profile','LINGUA':'LANGUAGE','Turni & finanze':'Shifts & finances','Attività':'Activities','Nessun testo.':'No text.',
+  'Estrazione PDF offline diretta in corso...':'Extracting PDF text offline...','OCR 2D immagine in corso...':'Running OCR on the image...',
+  'Analisi locale: lettura delle righe e delle celle del PDF...':'Local analysis: reading rows and cells from the PDF...',
+  'Analisi locale del testo in corso...':'Analyzing the text locally...',
+  'Assenza: Licenza ordinaria':'Absence: Annual leave','Assenza: Riposo Legge 937':'Absence: Law 937 rest days',
+  'Assenza: Licenza straordinaria':'Absence: Special leave','Assenza: Lic. straord. esami universitari':'Absence: Special leave for university exams',
+  'Assenza: Lic. straord. esami militari':'Absence: Special leave for military exams','Assenza: Malattia':'Absence: Sick leave',
+  'File troppo grande: il limite è 50 MB.':'File too large: the limit is 50 MB.',
+  'Mattina':'Morning','Pomeriggio':'Afternoon','Notte':'Night','Riposo':'Rest','Straordinario':'Overtime','Altro':'Other',
+  'Carburante':'Fuel','Alimentari':'Groceries','Ristoranti':'Restaurants','Palestra':'Gym','Auto':'Car','Trasporti':'Transport','Casa':'Home','Svago':'Leisure','Abbonamenti':'Subscriptions',
+  'Profilo lavorativo':'Work profile','Importa turni':'Import shifts','Turni':'Shifts','Assenze':'Absences','Entrate':'Income','Uscite':'Expenses','Riepilogo':'Summary','Impostazioni':'Settings',
+  'Gestione profili':'Manage profiles','Nessun profilo salvato.':'No saved profiles.','attivo':'active','Accedi':'Sign in',
+  'Crea nuovo profilo':'Create a new profile','Nome profilo...':'Profile name...','Crea':'Create',
+  'Nessuna attività.':'No activities yet.','Nuova attività...':'New activity...','Modifica turno':'Edit shift','Nuovo turno':'New shift',
+  'Data':'Date','Tipologia':'Type','Ora inizio':'Start time','Ora fine':'End time','Luogo / Reparto':'Location / Department',
+  'Colore':'Color','Note':'Notes','Ripeti turno ricorrente':'Repeat shift','Ogni (giorni)':'Every (days)',
+  'Numero ripetizioni':'Number of repeats','Elimina':'Delete','Copia +1g':'Copy to next day','Annulla':'Cancel','Salva':'Save',
+  'Turno salvato.':'Shift saved.','Turno eliminato.':'Shift deleted.','Turno copiato al giorno successivo.':'Shift copied to the next day.',
+  'Questo turno è già presente in quella data.':'This shift already exists on that date.','Il turno esiste già nel giorno successivo.':'A shift already exists on the following day.',
+  'Testo estratto (diagnostica)':'Extracted text (diagnostics)','Mostra/Nascondi':'Show/Hide',
+  'Motore IA per lettura turni':'AI shift reader','Ollama Locale':'Local Ollama','Modello':'Model','Endpoint Ollama':'Ollama endpoint',
+  'Annulla':'Cancel','La chiave IA resterà disponibile solo per questa schermata.':'The AI key will only be available on this screen.',
+  'Configurazione IA salvata.':'AI settings saved.','Errore lettura file':'Unable to read file',
+  'Imposta giorni spettanti':'Set annual allowance','Licenza ordinaria':'Annual leave','Riposo Legge 937':'Law 937 rest days',
+  'Imposta giorni':'Set days','Assegnati':'Granted','Fruiti':'Used','Rimanenti':'Remaining','Solo la Licenza ordinaria scala da questo saldo':'Only annual leave is deducted from this balance',
+  'Saldo separato dalla Licenza ordinaria':'Separate from the annual leave balance','Non scala l\'ordinaria':'Does not reduce annual leave',
+  'LIC. STRAORDINARIA':'SPECIAL LEAVE','ESAMI UNIVERSITARI':'UNIVERSITY EXAMS','ESAMI MILITARI':'MILITARY EXAMS','MALATTIA':'SICK LEAVE','STRAORDINARI':'OVERTIME',
+  'Già fruiti:':'Already used:','· Rimanenti:':'· Remaining:','Scala dalla':'Deducted from','Disponibili:':'Available:','Scala dal saldo separato':'Deducted from the separate balance',
+  'Questa licenza straordinaria':'This special leave','non intacca':'does not reduce','i tuoi giorni di Licenza ordinaria.':'your annual leave days.',
+  ' e di ':' and ',' su ':' of ','Profilo ':'Profile ','Tipologia uscita':'Expense type','Uscita singola':'One-time expense',
+  'Abbonamento / Uscita ricorrente':'Subscription / recurring expense','Descrizione / Servizio':'Description / Service',
+  'Nuova assenza / straordinario':'New absence / overtime','Categoria':'Category','Licenza straordinaria':'Special leave',
+  'Licenza straordinaria per esami universitari':'Special leave for university exams','Licenza straordinaria per esami militari':'Special leave for military exams',
+  'Malattia':'Sick leave','Descrizione (opzionale se uguale alla categoria)':'Description (optional if same as category)',
+  'Es. Licenza ordinaria, Esame universitario, L. 937...':'E.g. annual leave, university exam, Law 937...',
+  'Inizio':'Start','Fine':'End','Giorni':'Days','Ore straordinario':'Overtime hours',
+  'Licenza ordinaria detratta dal saldo.':'Annual leave deducted from balance.','Riposo L. 937 detratto dal saldo 937.':'Law 937 rest days deducted from balance.',
+  'Registrazione salvata.':'Entry saved.','Voce eliminata.':'Entry deleted.','Giorni spettanti aggiornati.':'Annual allowances updated.',
+  'Imposta giorni spettanti':'Set annual allowance','Inserisci quanti giorni di':'Enter how many days of','hai a disposizione. I due contatori sono separati e le licenze straordinarie non intaccano la licenza ordinaria.':'are available. The balances are separate, and special leave does not reduce annual leave.',
+  'Giorni di Licenza ordinaria spettanti':'Annual leave days available','Giorni di Riposo Legge 937 spettanti':'Law 937 rest days available','Disponibili: ':'Available: ','Straordinari':'Overtime',
+  'su':'of','Scala dal saldo separato':'Deducted from the separate balance',
+  'Nuova entrata':'New income','Descrizione':'Description','Es. Stipendio netto...':'E.g. Net salary...','Importo (€)':'Amount (€)',
+  'Straordinari / Indennità':'Overtime / Allowances','Variabile / Extra':'Variable / Other','Ricorrente ogni mese':'Repeats monthly',
+  'Entrata salvata.':'Income saved.','Entrata eliminata.':'Income deleted.','Entrata':'Income','Stipendio':'Salary','Ricorrente':'Recurring','Categoria':'Category','Stato':'Status','Frequenza':'Frequency',
+  'Prossimo rinnovo (opzionale)':'Next renewal (optional)','Prossimo rinnovo:':'Next renewal:','Terminata ':'Ended ','Nuova uscita / Abbonamento':'New expense / subscription',
+  'Importo':'Amount','Descrizione':'Description','Ricorrenze':'Recurring expenses','Abbonamento / uscita ricorrente salvata.':'Subscription / recurring expense saved.',
+  'Uscita registrata.':'Expense recorded.','di cui ricorrenti / abbonamenti':'including recurring expenses / subscriptions',
+  'Personalizza scorciatoie':'Customize shortcuts','Personalizza dashboard':'Customize dashboard','Imposta giorni spettanti':'Set annual allowance',
+  'Imposta giorni spettanti':'Set annual allowance','Imposta giorni':'Set allowance','Licenza straordinaria per esami universitari':'Special leave for university exams',
+  'Licenza straordinaria per esami militari':'Special leave for military exams','Assenza':'Absence','Accedi':'Sign in',
+  'Caffè':'Coffee','Spesa':'Groceries','Spesa rapida':'Quick groceries','Ristorante':'Restaurant',
+  'Dati salvati sul dispositivo':'Data saved on this device','Data saved on device':'Data saved on this device',
+  'Terminata':'Ended','ABBONAMENTI / RICORRENTI':'SUBSCRIPTIONS / RECURRING','attivi/mese':'active/month','anno':'year',
+  'Tutte':'All','Singole':'One-time','Abbonamenti/Ricorrenti':'Subscriptions/Recurring','Mensile':'Monthly','Trimestrale':'Quarterly','Annuale':'Yearly','Settimanale':'Weekly',
+  'Attivo':'Active','Sospeso':'Paused','Disdetto':'Cancelled','Prossimo rinnovo:':'Next renewal:',
+  'Nuova uscita':'New expense','Uscita salvata.':'Expense saved.','Uscita eliminata.':'Expense deleted.','Nessuna uscita da esportare.':'No expenses to export.',
+  'Gestisci abbonamenti':'Manage subscriptions','Nuovo abbonamento':'New subscription',
+  'MESE':'MONTH','SALDO':'BALANCE','di cui ricorrenti / abbonamenti':'including recurring / subscriptions',
+  'Imposta profilo':'Set up profile','KPI (saldo, ore, stipendio)':'KPIs (balance, hours, salary)','Turni di oggi e prossimi':'Today & upcoming shifts',
+  'Promemoria 24 ore':'24-hour reminders','Bilancio e grafico 6 mesi':'Balance & 6-month chart','Pannelli inferiori (attività, rinnovi, assenze)':'Bottom panels (tasks, renewals, absences)',
+  'I dati vengono salvati localmente nel browser di questo dispositivo.':'Your data is saved locally in this browser on this device.',
+  'Ultimo backup avviato:':'Last backup started:','Nessun backup registrato. Esporta regolarmente un backup JSON.':'No backup recorded yet. Export a JSON backup regularly.',
+  'Backup ripristinato.':'Backup restored.','File JSON non valido.':'Invalid JSON file.','Errore lettura JSON.':'Error reading JSON.',
+  'Azzerare tutti i dati del profilo attivo? Questa operazione è irreversibile.':'Delete all data for the active profile? This action cannot be undone.',
+  'Dati azzerati.':'Data cleared.','Profilo salvato.':'Profile saved.','Categoria già presente.':'Category already exists.',
+  'Categoria aggiunta.':'Category added.','Scorciatoie aggiornate.':'Shortcuts updated.','Personalizza scorciatoie':'Customize shortcuts',
+  'Nessun turno leggibile localmente: ripiego su IA':'No shifts found locally; switching to AI','Caricamento modello neurale IA locale...':'Loading the local AI model...',
+  'Analisi semantica neurale in corso...':'Running semantic analysis...','Inserisci del testo da analizzare.':'Enter text to analyze.',
+  'Inserisci un nome profilo.':'Enter a profile name.','Categoria già presente.':'Category already exists.','Inserisci un nome categoria.':'Enter a category name.',
+  'Eliminare questa attività?':'Delete this task?','Eliminare questo turno?':'Delete this shift?','Eliminare questa assenza?':'Delete this absence?',
+  'Eliminare questa entrata?':'Delete this income entry?','Eliminare questa uscita? Le ricorrenze restano nei totali storici.':'Delete this expense? Recurring entries remain in past totals.',
+  'File troppo grande: il limite è 50 MB.':'File too large: the limit is 50 MB.','Errore:':'Error:','sconosciuto':'unknown',
+  'Spazio di archiviazione pieno: le modifiche recenti non sono state salvate.':'Storage is full: recent changes were not saved.',
+  'Seleziona almeno una riga.':'Select at least one row.','Correggi le date non valide prima di importare.':'Fix invalid dates before importing.',
+  'La chiave IA resterà disponibile solo per questa schermata.':'The AI key will only be available on this screen.',
+  'Esportazione backup':'Export backup','Importa il file':'Import file','Copia':'Copy','Stato':'Status','Fine assenza':'Absence end date',
+  'Tipo':'Type','Rimuovi':'Remove','Duplicato':'Duplicate','Ricorrenza':'Recurrence','Descrizione (opzionale)':'Description (optional)',
+  'Nuova uscita / Abbonamento':'New expense / subscription','Categoria':'Category','Descrizione':'Description','Data':'Date'
+};
+function translateUiText(value) {
+  if (state.lang !== 'en') return value;
+  let translated = String(value ?? '');
+  if (Object.prototype.hasOwnProperty.call(EN_UI_TEXT, translated)) return EN_UI_TEXT[translated];
+  for (const [source, target] of Object.entries(EN_UI_TEXT)) {
+    if (source.length >= 8 && /\s/.test(source) && source !== 'non intacca') translated = translated.replaceAll(source, target);
+  }
+  return translated.replace(/^(?:Profilo|Profile) (".*") (?:attivo|active)\.$/, 'Profile $1 active.').replace(/^(?:Profilo|Profile) (".*") (?:creato|created)\.$/, 'Profile $1 created.')
+    .replace(/^Eliminare il profilo (.+) e tutti i suoi dati\?$/, 'Delete profile $1 and all its data?')
+    .replace(/^Errore:\s*/, 'Error: ').replace(/^Registrato:\s*/, 'Recorded: ').replace(/^Importati (\d+) turni e (\d+) assenze\.$/, (_, shifts, absences) => `Imported ${shifts} shift${shifts === '1' ? '' : 's'} and ${absences} absence${absences === '1' ? '' : 's'}.`).replace(/^OCR 2D pagina (\d+)\/(\d+)\.\.\.$/i, 'Reading page $1 of $2...').replace(/\b(\d+)\s+ricorr\./g, '$1 recurring').replace(/\b(\d+)\s+attivi\/mese/g, '$1 active/month').replace(/\/anno\b/g, '/year').replace(/\s+su\s+(\d+(?:\.\d+)?)\s*(?:days|gg)/g, ' of $1 days').replace(/\b(\d+(?:\.\d+)?)\s*gg\b/g, '$1 days').replace(/\b(\d+(?:\.\d+)?)\s*g\b/g, '$1 days');
+}
+function localizeEnglishUi(root) {
+  if (state.lang !== 'en' || !root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) node.nodeValue = translateUiText(node.nodeValue);
+  root.querySelectorAll('[placeholder], [title], [aria-label]').forEach(element => {
+    for (const attr of ['placeholder', 'title', 'aria-label']) {
+      if (element.hasAttribute(attr)) element.setAttribute(attr, translateUiText(element.getAttribute(attr)));
+    }
+  });
+}
+const nativeConfirm = window.confirm.bind(window);
+window.confirm = message => nativeConfirm(translateUiText(message));
+
 // ============================================================
 // STORAGE & MULTI-PROFILE
 // ============================================================
@@ -963,8 +1068,9 @@ window.addEventListener('resize', () => requestAnimationFrame(syncMobileTabIndic
 function updateChromeLabels() {
   document.documentElement.lang=state.lang==='en'?'en':'it';
   const name = state.profile.name || currentUserId || 'Profilo';
-  document.getElementById('sidebar-user-name').textContent = name;
-  document.getElementById('mobile-user-label').textContent = name;
+  const displayName = state.lang === 'en' && name === 'Profilo' ? 'Profile' : name;
+  document.getElementById('sidebar-user-name').textContent = displayName;
+  document.getElementById('mobile-user-label').textContent = displayName;
   const sub = state.profile.role || (state.lang==='en'?'Shifts & finances':'Turni & finanze');
   document.getElementById('sidebar-profile-sub').textContent = sub;
   document.getElementById('mobile-profile-sub').textContent = sub;
@@ -1039,6 +1145,7 @@ function renderCurrentView() {
     case 'impostazioni':  main.innerHTML = renderSettings(); break;
     default:              main.innerHTML = renderDashboard();
   }
+  localizeEnglishUi(main);
   updateStorageWarning();
   if (window.lucide) lucide.createIcons();
 }
@@ -1057,7 +1164,7 @@ let previouslyFocusedElement=null;
 function openModal(html) {
   const root=document.getElementById('modal-root'),card=document.getElementById('modal-card');
   if(root.classList.contains('hidden'))previouslyFocusedElement=document.activeElement;
-  card.innerHTML=html;card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',card.querySelector('h3')?.textContent||'Dialog');card.setAttribute('tabindex','-1');
+  card.innerHTML=html;localizeEnglishUi(card);card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label',card.querySelector('h3')?.textContent||'Dialog');card.setAttribute('tabindex','-1');
   root.classList.remove('hidden');root.classList.add('flex');document.body.style.overflow='hidden';
   requestAnimationFrame(()=>{const first=card.querySelector('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');(first||card).focus();});
   if (window.lucide) lucide.createIcons();
@@ -1083,7 +1190,7 @@ document.addEventListener('keydown',e=>{
 
 let _toastTimer = null;
 function showToast(msg) {
-  document.getElementById('toast-text').textContent = msg;
+  document.getElementById('toast-text').textContent = translateUiText(msg);
   const root = document.getElementById('toast-root');
   root.classList.remove('hidden');
   if (_toastTimer) clearTimeout(_toastTimer);
@@ -1442,7 +1549,7 @@ function renderCalendarView() {
       </div>`}
     </div>`;
     gridHtml=`<div class="hidden sm:block"><div class="grid grid-cols-7 gap-2 mb-2 text-center">${dayHeaders.map(h=>`<div class="text-[11px] font-semibold tracking-wider text-[#8892a4] py-1">${h}</div>`).join('')}</div><div class="grid grid-cols-7 gap-2">${cells.join('')}</div></div>
-    <div class="sm:hidden"><div class="grid grid-cols-7 gap-0.5 mb-1.5 text-center">${dayHeaders.map(h=>`<div class="text-[10px] font-semibold text-[#8892a4] py-0.5">${h.slice(0,1)}</div>`).join('')}</div><div class="grid grid-cols-7 gap-0.5">${mobileCells.join('')}</div>${mobileDayDetail}</div>`;
+    <div class="sm:hidden -mx-1"><div class="grid grid-cols-7 gap-0 mb-1.5 text-center">${dayHeaders.map(h=>`<div class="text-[10px] font-semibold text-[#8892a4] py-0.5">${h.slice(0,1)}</div>`).join('')}</div><div class="grid grid-cols-7 gap-0">${mobileCells.join('')}</div>${mobileDayDetail}</div>`;
   } else if (calendarViewMode==='week') {
     const curr=new Date(calendarCursorDate), diff=(curr.getDay()+6)%7, mon=new Date(curr.getFullYear(),curr.getMonth(),curr.getDate()-diff), todayISO=toISODate(new Date());
     gridHtml=`<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">${Array.from({length:7},(_,i)=>{
@@ -1475,7 +1582,7 @@ function renderCalendarView() {
         <button onclick="openShiftModal(null,'${toISODate(calendarCursorDate)}')" class="lime-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm inline-flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i><span>${t('newShiftBtn')}</span></button>
       </div>
     </div>
-    <div class="saas-card -mx-2 p-1 sm:mx-0 sm:p-5">
+    <div class="saas-card -mx-3 p-1 sm:mx-0 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div class="flex min-w-0 w-full items-center gap-1 sm:w-auto sm:gap-2">
           <button onclick="moveCalendar(-1)" class="w-9 h-9 shrink-0 rounded-full bg-[#1a202c] hover:bg-[#232b3b] border border-[#232936] flex items-center justify-center text-slate-200"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
@@ -1661,8 +1768,9 @@ function setImportStatus(msg, phase = '') {
   const copy=english
     ? {error:'Import could not be completed',complete:'Ready to review',prepare:'Preparing your import',read:'Reading your document',recognize:'Recognizing text',analyze:'Finding shifts',ai:'Checking the schedule',steps:['Prepare','Read file','Find shifts']}
     : {error:'Importazione non riuscita',complete:'Pronto per la revisione',prepare:'Preparazione dell’importazione',read:'Lettura del documento',recognize:'Riconoscimento del testo',analyze:'Ricerca dei turni',ai:'Verifica del prospetto',steps:['Preparazione','Lettura file','Ricerca turni']};
-  const normalized=String(msg||'').toLowerCase();
-  const isError=/(errore|impossibile|too large|troppo grande|could not load|non riuscit)/i.test(normalized);
+  const displayMsg=translateUiText(msg);
+  const normalized=displayMsg.toLowerCase();
+  const isError=/(error|errore|impossibile|too large|troppo grande|could not load|non riuscit)/i.test(normalized);
   const isComplete=/(analisi completat|analysis complete)/i.test(normalized);
   const resolvedPhase=phase||( /ocr|riconoscimento|recogniz/i.test(normalized)?'recognize':/ripiego su ia|fallback to ai|verifica intelligente/i.test(normalized)?'ai':/analisi locale|analisi semantica|modello neurale|analizz|analysis|finding shifts/i.test(normalized)?'analyze':/estrazione|lettura|reading|preparazione|preparing/i.test(normalized)?'read':'prepare');
   const stateKey=isError?'error':isComplete?'complete':'loading';
@@ -1673,7 +1781,7 @@ function setImportStatus(msg, phase = '') {
   box.classList.remove('hidden');
   box.innerHTML=`<div class="import-status-card" data-state="${stateKey}" role="${isError?'alert':'status'}" aria-live="${isError?'assertive':'polite'}" aria-atomic="true">
     <div class="import-status-icon" aria-hidden="true">${stateKey==='loading'?'<span class="import-status-spinner"></span>':''}<i data-lucide="${isError?'circle-alert':isComplete?'circle-check':'file-search'}" class="w-5 h-5"></i></div>
-    <div class="import-status-copy"><div class="import-status-title">${title}</div><div class="import-status-detail">${escapeHTML(msg)}</div></div>
+    <div class="import-status-copy"><div class="import-status-title">${title}</div><div class="import-status-detail">${escapeHTML(displayMsg)}</div></div>
     ${fileName}
     <div class="import-status-track" aria-hidden="true"><span></span></div>
     <div class="import-status-steps" aria-hidden="true">${steps}</div>
@@ -2533,6 +2641,7 @@ function renderImportPreviewList() {
     </div>
     <div class="text-[11px] text-[#8892a4] truncate">${escapeHTML(r.note||'')}</div>
   </div>`).join('');
+  localizeEnglishUi(list);
 }
 function updatePreviewRowField(id,field,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r){const previousDate=r.date;r[field]=val;if(field==='date'&&(!r.endDate||r.endDate===previousDate))r.endDate=val;renderImportPreviewList();}}
 function updatePreviewRowType(id,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(!r||!val)return;const[kind,sub]=val.split(':');r.kind=kind;if(kind==='absence')r.absenceCategory=sub;else{r.typeId=sub;if(sub==='rest'){r.start='';r.end='';r.is24h=false;}}renderImportPreviewList();}
@@ -2773,6 +2882,7 @@ function onAbsenceCategoryChange(val) {
   } else {
     hint.className = 'hidden';
   }
+  localizeEnglishUi(hint);
 }
 
 function openAbsenceModal() {
@@ -2884,7 +2994,7 @@ function getFilteredExpenses(){
     return true;
   });
 }
-function handleExpenseSearchInput(el){expenseSearchQuery=el.value;const c=document.getElementById('expenses-list-container');if(c)c.innerHTML=renderExpensesListHtml(getFilteredExpenses());}
+function handleExpenseSearchInput(el){expenseSearchQuery=el.value;const c=document.getElementById('expenses-list-container');if(c){c.innerHTML=renderExpensesListHtml(getFilteredExpenses());localizeEnglishUi(c);}}
 function renderExpensesView(){
   const now=new Date(),yr=now.getFullYear(),m=getMonthMetrics(yr,now.getMonth()),yt=getAnnualExpensesTotal(yr),fil=getFilteredExpenses(),ft=fil.reduce((s,e)=>s+(e.recurringMonthly?getExpenseMonthlyEquivalent(e):(Number(e.amount)||0)),0);
   const recActive=state.expenses.filter(e=>e.recurringMonthly&&(!e.status||e.status==='active'));
@@ -3138,7 +3248,7 @@ function addExpenseCategory(){const v=(document.getElementById('new-cat-input')?
 function removeExpenseCategory(cat){state.expenseCategories=state.expenseCategories.filter(c=>c!==cat);saveState();renderCurrentView();}
 function getLastBackupNotice(){const saved=localStorage.getItem(LAST_BACKUP_KEY);if(!saved)return state.lang==='en'?'No backup recorded yet. Export a JSON backup regularly.':'Nessun backup registrato. Esporta regolarmente un backup JSON.';const date=new Date(saved);return `${state.lang==='en'?'Last backup initiated: ':'Ultimo backup avviato: '}${date.toLocaleString(state.lang==='en'?'en-US':'it-IT')}`;}
 function exportAllJson(){const all={};getUsersIndex().forEach(u=>{try{all[u]=JSON.parse(localStorage.getItem(STORAGE_PREFIX+u)||'{}');}catch(_){}});const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ritmo_backup_${toISODate(new Date())}.json`;a.click();const backupTime=new Date();try{localStorage.setItem(LAST_BACKUP_KEY,backupTime.toISOString());}catch(_){}const notice=document.getElementById('last-backup-notice');if(notice)notice.textContent=`${state.lang==='en'?'Last backup initiated: ':'Ultimo backup avviato: '}${backupTime.toLocaleString(state.lang==='en'?'en-US':'it-IT')}`;}
-function exportCsv(){if(!state.expenses.length){showToast('Nessuna uscita da esportare.');return;}const rows=[['Data','Categoria','Importo','Descrizione','Ricorrente'],...state.expenses.map(e=>[e.date,e.category,e.amount,e.description||'',e.recurringMonthly?'Sì':'No'])];const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ritmo_uscite_${toISODate(new Date())}.csv`;a.click();}
+function exportCsv(){if(!state.expenses.length){showToast('Nessuna uscita da esportare.');return;}const headers=state.lang==='en'?['Date','Category','Amount','Description','Recurring']:['Data','Categoria','Importo','Descrizione','Ricorrente'];const rows=[headers,...state.expenses.map(e=>[e.date,e.category,e.amount,e.description||'',e.recurringMonthly?(state.lang==='en'?'Yes':'Sì'):(state.lang==='en'?'No':'No')])];const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ritmo_uscite_${toISODate(new Date())}.csv`;a.click();}
 function restoreJson(e){const f=e.target?.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const data=JSON.parse(ev.target.result);if(typeof data==='object'&&!Array.isArray(data)){Object.entries(data).forEach(([u,ud])=>{localStorage.setItem(STORAGE_PREFIX+u,JSON.stringify(ud));registerUserInIndex(u);});showToast('Backup ripristinato.');renderCurrentView();}else showToast('File JSON non valido.');}catch(_){showToast('Errore lettura JSON.');}};r.readAsText(f);}
 function resetProfileData(){if(!confirm('Azzerare tutti i dati del profilo attivo? Questa operazione è irreversibile.'))return;state={lang:state.lang,...createEmptyUserState(currentUserId)};saveState();renderCurrentView();showToast('Dati azzerati.');}
 
