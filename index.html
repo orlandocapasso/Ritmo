@@ -135,7 +135,7 @@
       #mobile-bottom-nav {
         left: 6px !important;
         right: 6px !important;
-        bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 28px) !important;
         width: auto !important;
         gap: 2px;
         padding: 5px 4px !important;
@@ -170,6 +170,13 @@
       #mobile-bottom-nav button:focus-visible {
         outline: 2px solid var(--accent-lime);
         outline-offset: 2px;
+      }
+    }
+
+    @media (max-width: 640px) and (max-height: 700px) {
+      #mobile-bottom-nav {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+        padding: 1px 4px !important;
       }
     }
 
@@ -299,7 +306,7 @@
 
   <!-- CONTENT -->
   <div class="flex-1 lg:pl-[232px] min-w-0 flex flex-col min-h-screen">
-    <main id="app-main" class="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-10"></main>
+    <main id="app-main" class="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-32 lg:pb-10"></main>
   </div>
 </div>
 
@@ -1258,7 +1265,7 @@ function renderCalendarView() {
     const mobileCells=[];
     for(let i=0;i<offset;i++) {
       cells.push(`<div class="min-h-[104px] rounded-xl bg-[#10141c]/50 border border-[#1b202b]/60 p-1.5"></div>`);
-      mobileCells.push(`<div class="h-12 rounded-lg bg-[#10141c]/40"></div>`);
+      mobileCells.push(`<div class="h-[52px] rounded-lg bg-[#10141c]/40"></div>`);
     }
     for(let d=1;d<=daysInMonth;d++){
       const iso=toISODate(new Date(year,month,d)), isToday=iso===todayISO, isSel=iso===selectedISO;
@@ -1271,8 +1278,8 @@ function renderCalendarView() {
           ${(ds.length+da.length)>Math.min(ds.length,2)+Math.min(da.length,2)?`<div class="text-[10px] text-[#8892a4]">+${ds.length+da.length-Math.min(ds.length,2)-Math.min(da.length,2)}</div>`:''}
         </div>
       </div>`);
-      mobileCells.push(`<button type="button" onclick="calendarCursorDate=new Date(${year},${month},${d});renderCurrentView();" class="h-12 rounded-xl flex flex-col items-center justify-center gap-1 border transition-colors ${isSel?'bg-[#1c2333] border-[#d4f824]':(isToday?'bg-[#111620] border-[#d4f824]/50':'bg-[#111620] border-[#222938]')}">
-        <span class="text-xs font-bold ${isToday||isSel?'text-[#d4f824]':'text-slate-200'}">${d}</span>
+      mobileCells.push(`<button type="button" onclick="calendarCursorDate=new Date(${year},${month},${d});renderCurrentView();" class="h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 border transition-colors ${isSel?'bg-[#1c2333] border-[#d4f824]':(isToday?'bg-[#111620] border-[#d4f824]/50':'bg-[#111620] border-[#222938]')}">
+        <span class="text-sm font-bold ${isToday||isSel?'text-[#d4f824]':'text-slate-200'}">${d}</span>
         <div class="flex items-center gap-0.5 h-1.5">
           ${ds.slice(0,3).map(s=>`<span class="w-1.5 h-1.5 rounded-full" style="background:${s.color||getShiftType(s.typeId).color}"></span>`).join('')}
           ${da.slice(0,2).map(()=>`<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>`).join('')}
@@ -1280,7 +1287,7 @@ function renderCalendarView() {
       </button>`);
     }
     const selShifts=state.shifts.filter(s=>s.date===selectedISO), selAbs=getAbsencesForDate(selectedISO);
-    const mobileDayDetail = `<div class="sm:hidden mt-4 pt-4 border-t border-[#232936] space-y-2.5">
+    const mobileDayDetail = `<div class="sm:hidden mt-3 pt-3 border-t border-[#232936] space-y-2.5">
       <div class="flex items-center justify-between">
         <span class="text-xs font-bold text-white uppercase">${formatDateIT(selectedISO)}</span>
         <button onclick="openShiftModal(null,'${selectedISO}')" class="lime-btn px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i><span>${t('addShiftCta')}</span></button>
@@ -1291,7 +1298,7 @@ function renderCalendarView() {
       </div>`}
     </div>`;
     gridHtml=`<div class="hidden sm:block"><div class="grid grid-cols-7 gap-2 mb-2 text-center">${dayHeaders.map(h=>`<div class="text-[11px] font-semibold tracking-wider text-[#8892a4] py-1">${h}</div>`).join('')}</div><div class="grid grid-cols-7 gap-2">${cells.join('')}</div></div>
-    <div class="sm:hidden"><div class="grid grid-cols-7 gap-1 mb-1.5 text-center">${dayHeaders.map(h=>`<div class="text-[10px] font-semibold text-[#8892a4] py-0.5">${h.slice(0,1)}</div>`).join('')}</div><div class="grid grid-cols-7 gap-1">${mobileCells.join('')}</div>${mobileDayDetail}</div>`;
+    <div class="sm:hidden"><div class="grid grid-cols-7 gap-0.5 mb-1.5 text-center">${dayHeaders.map(h=>`<div class="text-[10px] font-semibold text-[#8892a4] py-0.5">${h.slice(0,1)}</div>`).join('')}</div><div class="grid grid-cols-7 gap-0.5">${mobileCells.join('')}</div>${mobileDayDetail}</div>`;
   } else if (calendarViewMode==='week') {
     const curr=new Date(calendarCursorDate), diff=(curr.getDay()+6)%7, mon=new Date(curr.getFullYear(),curr.getMonth(),curr.getDate()-diff), todayISO=toISODate(new Date());
     gridHtml=`<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">${Array.from({length:7},(_,i)=>{
@@ -1324,7 +1331,7 @@ function renderCalendarView() {
         <button onclick="openShiftModal(null,'${toISODate(calendarCursorDate)}')" class="lime-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm inline-flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i><span>${t('newShiftBtn')}</span></button>
       </div>
     </div>
-    <div class="saas-card p-4 sm:p-5">
+    <div class="saas-card p-2 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div class="flex min-w-0 w-full items-center gap-1 sm:w-auto sm:gap-2">
           <button onclick="moveCalendar(-1)" class="w-9 h-9 shrink-0 rounded-full bg-[#1a202c] hover:bg-[#232b3b] border border-[#232936] flex items-center justify-center text-slate-200"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
