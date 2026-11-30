@@ -141,9 +141,9 @@
         padding: 5px 4px !important;
         border: 1px solid rgb(255 255 255 / .24) !important;
         border-radius: 25px !important;
-        background: linear-gradient(135deg, rgb(255 255 255 / .18), rgb(255 255 255 / .07) 42%, rgb(255 255 255 / .11)) !important;
-        -webkit-backdrop-filter: blur(30px) saturate(190%);
-        backdrop-filter: blur(30px) saturate(190%);
+        background: linear-gradient(135deg, rgb(58 60 64 / .88), rgb(39 40 44 / .9) 42%, rgb(52 54 58 / .88)) !important;
+        -webkit-backdrop-filter: blur(28px) saturate(175%);
+        backdrop-filter: blur(28px) saturate(175%);
         box-shadow: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 -1px 0 rgb(255 255 255 / .07), 0 12px 32px rgb(0 0 0 / .48), 0 0 24px rgb(212 248 36 / .08) !important;
         isolation: isolate;
         overflow: hidden;
@@ -158,21 +158,29 @@
         left: 0;
         width: var(--tab-width, 0px);
         transform: translateX(var(--tab-left, 4px));
-        border: 1px solid rgb(255 255 255 / .24);
+        border: 1px solid rgb(255 255 255 / .08);
         border-radius: 19px;
-        background: linear-gradient(145deg, rgb(255 255 255 / .25), rgb(255 255 255 / .09));
-        box-shadow: inset 0 1px 0 rgb(255 255 255 / .36), inset 0 -1px 0 rgb(255 255 255 / .06), 0 5px 14px -9px rgb(255 255 255 / .55);
+        background: linear-gradient(145deg, rgb(8 9 11 / .96), rgb(13 14 16 / .9));
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), inset 0 -1px 0 rgb(0 0 0 / .42), 0 4px 12px rgb(0 0 0 / .28);
         opacity: 0;
         pointer-events: none;
       }
       #mobile-bottom-nav.indicator-ready::before {
         opacity: 1;
-        transition: transform .48s cubic-bezier(.22,1,.36,1), width .36s cubic-bezier(.22,1,.36,1), opacity .2s ease;
+        transition: transform .48s cubic-bezier(.22,1.25,.36,1), width .34s cubic-bezier(.22,1,.36,1), opacity .18s ease;
+      }
+      #mobile-bottom-nav.tab-spring::before {
+        animation: tab-liquid-slide .48s cubic-bezier(.22,1,.36,1) both;
       }
       #mobile-bottom-nav::after {
         inset: 1px;
         border-radius: inherit;
-        background: linear-gradient(115deg, rgb(255 255 255 / .20), transparent 38%, rgb(255 255 255 / .04));
+        background: linear-gradient(115deg, rgb(255 255 255 / .09), transparent 38%, rgb(255 255 255 / .025));
+      }
+      @keyframes tab-liquid-slide {
+        0% { transform: translateX(var(--tab-from, var(--tab-left, 4px))) scaleX(.78); }
+        58% { transform: translateX(var(--tab-left, 4px)) scaleX(1.13); }
+        100% { transform: translateX(var(--tab-left, 4px)) scaleX(1); }
       }
       #mobile-bottom-nav button {
         position: relative;
@@ -184,7 +192,7 @@
         transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
       }
       #mobile-bottom-nav button.mobile-nav-active {
-        color: var(--accent-lime) !important;
+        color: rgb(255 255 255 / .98) !important;
         border-color: transparent !important;
         background: transparent !important;
         box-shadow: none !important;
@@ -226,19 +234,14 @@
 
     @media (prefers-reduced-transparency: reduce) {
       #mobile-bottom-nav { background-image: none !important; }
-      #mobile-bottom-nav::before { background: rgb(48 54 66 / .96); }
+      #mobile-bottom-nav::before { background: rgb(8 9 11 / .98); }
     }
     @media (prefers-reduced-motion: reduce) {
       #mobile-bottom-nav, #mobile-bottom-nav::before, #mobile-bottom-nav button span {
         transition-duration: .01ms !important;
       }
-      .route-transition-in { animation: none !important; }
+      #mobile-bottom-nav.tab-spring::before { animation-duration: .01ms !important; }
     }
-    @keyframes liquid-route-enter {
-      from { opacity: 0; transform: translateY(8px) scale(.994); filter: blur(3px); }
-      to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-    }
-    .route-transition-in { animation: liquid-route-enter .34s cubic-bezier(.22,1,.36,1) both; }
 
     .modal-backdrop {
       background-color: rgb(5 7 11 / .45) !important;
@@ -894,7 +897,7 @@ const NAV_ITEMS = [
 function navigate(routeId) {
   if (currentRoute !== routeId) {
     currentRoute = routeId;
-    renderCurrentView({ animate: true });
+    renderCurrentView();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -902,14 +905,32 @@ function setLanguage(lang) { state.lang = lang==='en'?'en':'it'; saveState(); up
 function toggleLanguageQuick() { setLanguage(state.lang==='it'?'en':'it'); }
 
 let lastMobileTabScrollY = 0;
+let mobileTabSpringTimer;
 function syncMobileTabIndicator() {
   const nav = document.getElementById('mobile-bottom-nav');
   const activeButton = nav?.querySelector('button[aria-current="page"]');
   if (!nav || !activeButton) return;
+  const buttons = Array.from(nav.querySelectorAll('button'));
+  const activeIndex = buttons.indexOf(activeButton);
+  const previousIndex = Number(nav.dataset.activeTabIndex);
   const navRect = nav.getBoundingClientRect();
   const buttonRect = activeButton.getBoundingClientRect();
-  nav.style.setProperty('--tab-left', `${buttonRect.left - navRect.left}px`);
+  const nextLeft = buttonRect.left - navRect.left;
+  const previousLeft = Number.parseFloat(nav.style.getPropertyValue('--tab-left'));
+
+  if (Number.isFinite(previousIndex) && previousIndex !== activeIndex) {
+    nav.style.setProperty('--tab-from', `${Number.isFinite(previousLeft) ? previousLeft : nextLeft}px`);
+    nav.classList.remove('tab-spring');
+    void nav.offsetWidth;
+    nav.style.setProperty('--tab-left', `${nextLeft}px`);
+    nav.classList.add('tab-spring');
+    window.clearTimeout(mobileTabSpringTimer);
+    mobileTabSpringTimer = window.setTimeout(() => nav.classList.remove('tab-spring'), 520);
+  } else {
+    nav.style.setProperty('--tab-left', `${nextLeft}px`);
+  }
   nav.style.setProperty('--tab-width', `${buttonRect.width}px`);
+  nav.dataset.activeTabIndex = String(activeIndex);
   nav.classList.add('indicator-ready');
 }
 function updateMobileTabBarOnScroll() {
@@ -970,7 +991,7 @@ function updateChromeLabels() {
   if (window.lucide) lucide.createIcons();
 }
 
-function renderCurrentView({ animate = false } = {}) {
+function renderCurrentView() {
   updateChromeLabels();
   const main = document.getElementById('app-main');
   switch (currentRoute) {
@@ -983,12 +1004,6 @@ function renderCurrentView({ animate = false } = {}) {
     case 'riepilogo':     main.innerHTML = renderSummaryView(); break;
     case 'impostazioni':  main.innerHTML = renderSettings(); break;
     default:              main.innerHTML = renderDashboard();
-  }
-  if (animate) {
-    main.classList.remove('route-transition-in');
-    void main.offsetWidth;
-    main.classList.add('route-transition-in');
-    window.setTimeout(() => main.classList.remove('route-transition-in'), 360);
   }
   updateStorageWarning();
   if (window.lucide) lucide.createIcons();
