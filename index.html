@@ -440,6 +440,14 @@ function loadUserState(username) {
       };
     } catch(err) { state = { lang: localStorage.getItem('ritmo_v1_lang') || 'it', ...base }; }
   } else { state = { lang: localStorage.getItem('ritmo_v1_lang') || 'it', ...base }; saveState(); }
+  const collectionKeys = ['shiftTypes', 'shifts', 'absences', 'incomes', 'expenses', 'activities', 'importedDocs', 'expenseCategories', 'shortcuts'];
+  let repairedCollections = false;
+  collectionKeys.forEach(key => {
+    if (!Array.isArray(state[key])) {
+      state[key] = base[key];
+      repairedCollections = true;
+    }
+  });
   pendingExtractedRows = [];
   if (Array.isArray(state.subscriptions) && state.subscriptions.length > 0) {
     state.subscriptions.forEach(sub => {
@@ -470,6 +478,7 @@ function loadUserState(username) {
   if (typeof state.law937AllowanceDays !== 'number') {
     state.law937AllowanceDays = 0;
   }
+  if (repairedCollections) saveState();
   updateChromeLabels();
 }
 function saveState() {
