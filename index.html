@@ -384,9 +384,9 @@
   </div>
 </div>
 
-<script src="./core.js"></script>
+<script src="./core.js?v=20261130-compact-shifts-v2"></script>
 <script>
-const { calcShiftDurationHours, isIncomeActiveInMonth, getExpenseMonthlyEquivalent, isExpenseActiveInMonth } = window.RitmoCore;
+const { calcShiftDurationHours, parseTimeRangeFromText, isIncomeActiveInMonth, getExpenseMonthlyEquivalent, isExpenseActiveInMonth } = window.RitmoCore;
 
 // ============================================================
 // UTILS
@@ -450,7 +450,7 @@ const I18N = {
     todayUpcomingTitle:'Oggi e prossimi turni', openCalendar:'Calendario',
     noShiftToday:'Nessun turno registrato per oggi.', addShiftCta:'Aggiungi un turno',
     noOtherShift:'Nessun altro turno in programma.',
-    restDaysInMonth:'Giorni di riposo nel mese',
+    restDaysInMonth:'Giorni di riposo nel mese', allDayRest:'Riposo · tutto il giorno',
     remindersTitle:'Promemoria', next24hBadge:'Prossime 24 ore',
     shiftReminders:'Promemoria turni', renewalReminders:'Promemoria rinnovi',
     noShift24h:'Nessun turno nelle prossime 24 ore.',
@@ -535,7 +535,7 @@ const I18N = {
     todayUpcomingTitle:'Today & upcoming shifts', openCalendar:'Calendar',
     noShiftToday:'No shift scheduled for today.', addShiftCta:'Add a shift',
     noOtherShift:'No other upcoming shift.',
-    restDaysInMonth:'Rest days this month',
+    restDaysInMonth:'Rest days this month', allDayRest:'Rest · all day',
     remindersTitle:'Reminders', next24hBadge:'Next 24 hours',
     shiftReminders:'Shift reminders', renewalReminders:'Renewal reminders',
     noShift24h:'No shift in the next 24 hours.',
@@ -770,6 +770,8 @@ function formatCurrency(val) {
 }
 function formatHours(h) { return `${Math.round((Number(h)||0)*10)/10}h`; }
 function getShiftType(id) { return state.shiftTypes.find(s => s.id === id) || state.shiftTypes[state.shiftTypes.length-1]; }
+function getShiftTimeLabel(shift) { return shift.typeId==='rest' ? t('allDayRest') : `${shift.start||'—'} – ${shift.end||'—'}`; }
+
 function hasDuplicateShift(shift) {
   return state.shifts.some(s=>s.date===shift.date&&(s.start||'')===(shift.start||'')&&(s.end||'')===(shift.end||'')&&!!s.is24h===!!shift.is24h);
 }
@@ -1146,10 +1148,10 @@ function renderDashboard() {
             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span>
             <div class="truncate">
               <div class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHTML(st.label)} ${s.location?`· ${escapeHTML(s.location)}`:''}</div>
-              <div class="text-[11px] text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div>
+              <div class="text-[11px] text-[#8892a4]">${escapeHTML(getShiftTimeLabel(s))}</div>
             </div>
           </div>
-          <span class="text-xs font-semibold text-[#d4f824] shrink-0">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>
+          ${s.typeId==='rest'?'':`<span class="text-xs font-semibold text-[#d4f824] shrink-0">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>`}
         </div>`;
       }).join('')}</div>`}
       <div class="pt-2 border-t border-[#232936]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[#8892a4]">
@@ -1374,7 +1376,7 @@ function renderCalendarView() {
         <button onclick="openShiftModal(null,'${selectedISO}')" class="lime-btn px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i><span>${t('addShiftCta')}</span></button>
       </div>
       ${selShifts.length===0&&selAbs.length===0?`<div class="dashed-empty py-5 text-center text-xs text-[#8892a4]">${t('noShiftDay')}</div>`:`<div class="space-y-2">
-        ${selShifts.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span><div class="truncate"><div class="text-xs font-bold text-white truncate">${escapeHTML(st.label)}</div><div class="text-[11px] text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span></div>`;}).join('')}
+        ${selShifts.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><div class="flex items-center gap-2.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color||st.color}"></span><div class="truncate"><div class="text-xs font-bold text-white truncate">${escapeHTML(st.label)}</div><div class="text-[11px] text-[#8892a4]">${escapeHTML(getShiftTimeLabel(s))}</div></div></div>${s.typeId==='rest'?'':`<span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>`}</div>`;}).join('')}
         ${selAbs.map(ab=>`<div onclick="navigate('assenze')" class="p-3 rounded-xl bg-[#11151d] border border-[#232936] flex items-center justify-between"><span class="px-2 py-0.5 rounded text-xs font-semibold ${getAbsenceBadgeStyle(ab.category)}">${escapeHTML(ab.type)}</span><span class="text-xs text-[#8892a4]">${ab.days||1}g</span></div>`).join('')}
       </div>`}
     </div>`;
@@ -1398,7 +1400,7 @@ function renderCalendarView() {
     gridHtml=`<div class="space-y-3">
       <div class="flex items-center justify-between"><div class="text-sm font-semibold text-white">${formatDateIT(iso)}</div><button onclick="openShiftModal(null,'${iso}')" class="lime-btn px-3 py-1.5 rounded-xl text-xs">${t('addShiftCta')}</button></div>
       ${ds.length===0&&da.length===0?`<div class="dashed-empty py-10 text-center text-sm text-[#8892a4]">${t('noShiftDay')}</div>`:`<div class="space-y-2">
-        ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-3 h-3 rounded-full" style="background:${s.color||st.color}"></span><div><div class="text-sm font-bold text-white">${escapeHTML(st.label)}</div><div class="text-xs text-[#8892a4]">${s.start||'—'} – ${s.end||'—'}</div></div></div><span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span></div>`}).join('')}
+        ${ds.map(s=>{const st=getShiftType(s.typeId);return`<div onclick="openShiftModal(${inlineJSArg(s.id)})" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-3 h-3 rounded-full" style="background:${s.color||st.color}"></span><div><div class="text-sm font-bold text-white">${escapeHTML(st.label)}</div><div class="text-xs text-[#8892a4]">${escapeHTML(getShiftTimeLabel(s))}</div></div></div>${s.typeId==='rest'?'':`<span class="text-xs font-semibold text-[#d4f824]">${formatHours(calcShiftDurationHours(s.start,s.end,s.is24h))}</span>`}</div>`}).join('')}
         ${da.map(ab=>`<div onclick="navigate('assenze')" class="p-3.5 rounded-xl bg-[#111620] border border-[#232936] hover:border-[#374156] cursor-pointer"><span class="px-2 py-0.5 rounded text-xs font-semibold ${getAbsenceBadgeStyle(ab.category)}">${escapeHTML(ab.type)}</span></div>`).join('')}
       </div>`}
     </div>`;
@@ -1454,10 +1456,11 @@ function openShiftModal(shiftId=null, defaultDate=toISODate(new Date())) {
           </select>
         </div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      <div id="shift-times-section" class="grid grid-cols-2 gap-3 ${sh.typeId==='rest'?'hidden':''}">
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Ora inizio</label><input id="shift-start-input" name="start" type="time" value="${sh.start||''}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Ora fine</label><input id="shift-end-input" name="end" type="time" value="${sh.end||''}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
       </div>
+      <div id="shift-rest-note" class="${sh.typeId==='rest'?'':'hidden'} rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300">${t('allDayRest')}</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Luogo / Reparto</label><input name="location" type="text" value="${escapeHTML(sh.location||'')}" class="w-full px-3 py-2 rounded-xl bg-[#0d0f14] border border-[#232936] text-sm text-white" /></div>
         <div><label class="block text-xs font-semibold text-[#9aa4b6] mb-1">Colore</label><input name="color" type="color" value="${sh.color||getShiftType(sh.typeId).color}" class="w-full h-[38px] px-1.5 py-1 rounded-xl bg-[#0d0f14] border border-[#232936] cursor-pointer" /></div>
@@ -1485,6 +1488,9 @@ function openShiftModal(shiftId=null, defaultDate=toISODate(new Date())) {
 function onShiftTypeChange(typeId) {
   const st=getShiftType(typeId); if(!st) return;
   const si=document.getElementById('shift-start-input'), ei=document.getElementById('shift-end-input'), ci=document.querySelector('#modal-root input[name="color"]');
+  const isRest=typeId==='rest';
+  document.getElementById('shift-times-section')?.classList.toggle('hidden',isRest);
+  document.getElementById('shift-rest-note')?.classList.toggle('hidden',!isRest);
   if(si&&st.defaultStart!==undefined) si.value=st.defaultStart;
   if(ei&&st.defaultEnd!==undefined) ei.value=st.defaultEnd;
   if(ci&&st.color) ci.value=st.color;
@@ -1492,7 +1498,8 @@ function onShiftTypeChange(typeId) {
 function saveShiftForm(e, existingId) {
   e.preventDefault();
   const fd=new FormData(e.target);
-  const base={ id:existingId||('sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)), date:fd.get('date'), typeId:fd.get('typeId'), start:fd.get('start')||'', end:fd.get('end')||'', location:(fd.get('location')||'').trim(), notes:(fd.get('notes')||'').trim(), color:fd.get('color')||'', is24h:false };
+  const typeId=fd.get('typeId');
+  const base={ id:existingId||('sh_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)), date:fd.get('date'), typeId, start:typeId==='rest'?'':(fd.get('start')||''), end:typeId==='rest'?'':(fd.get('end')||''), location:(fd.get('location')||'').trim(), notes:(fd.get('notes')||'').trim(), color:fd.get('color')||'', is24h:false };
   if(existingId) { state.shifts=state.shifts.map(s=>s.id===existingId?{...base,is24h:!!s.is24h}:s); }
   else {
     if(hasDuplicateShift(base)){showToast('Questo turno è già presente in quella data.');return;}
@@ -1523,7 +1530,7 @@ function duplicateShiftNextDay(id) {
 // IMPORT VIEW
 // ============================================================
 function renderImportView() {
-  const defaultName = state.profile.name || currentUserId;
+  const defaultName = '';
   return `<div class="space-y-5">
     <div>
       <div class="text-[11px] font-semibold tracking-wider text-[#8892a4] uppercase">${t('importEyebrow')}</div>
@@ -1760,10 +1767,10 @@ async function processUploadedFile(file) {
       let pdf=null;
       if(window.pdfjsLib) {
         try {
-          pdf = await pdfjsLib.getDocument(location.protocol === 'file:' ? { data: ab, disableWorker: true } : { data: ab }).promise;
+          pdf = await pdfjsLib.getDocument(location.protocol === 'file:' ? { data: ab.slice(0), disableWorker: true } : { data: ab.slice(0) }).promise;
         } catch (_workerErr) {
           try {
-            pdf = await pdfjsLib.getDocument({ data: ab, disableWorker: true }).promise;
+            pdf = await pdfjsLib.getDocument({ data: ab.slice(0), disableWorker: true }).promise;
           } catch (_fallbackErr) {
             pdf = null;
           }
@@ -1793,21 +1800,24 @@ async function processUploadedFile(file) {
             return{page:p,y:l.y-(p-1)*5000,rawY:l.y,text:mergedCells.map(c=>c.str).join(' | '),cells:mergedCells};
           });
           let pageText=pageLines.map(l=>l.text).join('\n');
-          if(pageText.replace(/\s+/g,'').length<25&&state.aiConfig?.apiKey&&state.aiConfig.provider==='gemini') {
+          const hasDateSignal=/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\b(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/i.test(pageText);
+          const hasShiftSignal=/\b\d{1,2}[:.,]\d{2}\b|\b(?:00\/06|06\/12|08\/14|12\/18|14\/20|18\/24|h24|24h|guardia)\b/i.test(pageText);
+          const needsOcr=pageText.replace(/\s+/g,'').length<25||!hasDateSignal||!hasShiftSignal;
+          if(needsOcr&&state.aiConfig?.apiKey&&state.aiConfig.provider==='gemini') {
             const vp=getPdfRenderViewport(page,1.6), cv=document.createElement('canvas');
             cv.width=vp.width; cv.height=vp.height;
             await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
             imagePages.push({data:cv.toDataURL('image/jpeg',0.85).split(',')[1],mimeType:'image/jpeg'});
           }
-          if(pageText.replace(/\s+/g,'').length<25&&window.Tesseract) {
+          if(needsOcr&&window.Tesseract) {
             try {
               setImportStatus(`OCR 2D pagina ${p}/${pdf.numPages}...`);
               const vp=getPdfRenderViewport(page,2.0), cv=document.createElement('canvas');
               cv.width=vp.width; cv.height=vp.height;
               await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
               const ocrRes=await Tesseract.recognize(cv,'ita');
-              pageText=(ocrRes?.data?.text)||'';
-              pageLines=tesseractDataToStructuredLines(ocrRes?.data, p);
+              const ocrText=(ocrRes?.data?.text||'').trim();
+              if(ocrText){pageText=ocrText;pageLines=tesseractDataToStructuredLines(ocrRes?.data,p);}
             } catch (ocrErr) {
               console.warn('OCR fallback skipped:', ocrErr);
             }
@@ -1833,12 +1843,11 @@ async function processUploadedFile(file) {
     }
     lastExtractedContext = { structuredLines: collectedLines, rawText: extractedText };
     let rows=[];
-    if(state.aiConfig?.apiKey||state.aiConfig?.provider==='ollama') {
-      setImportStatus(`Analisi IA (${state.aiConfig.provider.toUpperCase()}) in corso...`);
+    setImportStatus('Analisi locale: lettura delle righe e delle celle del PDF...');
+    rows=await smartLocalNeuralTurnParser(collectedLines,extractedText,targetName);
+    if(rows.length===0&&(state.aiConfig?.apiKey||state.aiConfig?.provider==='ollama')) {
+      setImportStatus(`Nessun turno leggibile localmente: ripiego su IA (${state.aiConfig.provider.toUpperCase()})...`);
       rows=await analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,imagePages,targetName});
-    } else {
-      setImportStatus(`IA locale: analisi spaziale 2D...`);
-      rows=await smartLocalNeuralTurnParser(collectedLines,extractedText,targetName);
     }
     pendingExtractedRows=rows;
     showExtractedDebugText(extractedText||(imageBase64||imagePages.length?'[Immagine inviata alla visione IA]':''));
@@ -1905,12 +1914,11 @@ async function parseManualTextInput() {
   try {
     const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map((txt,i)=>({page:1,y:-i*10,rawY:-i*10,text:txt,cells:[]}));
     lastExtractedContext = { structuredLines: lines, rawText: raw };
-    if(state.aiConfig?.apiKey||state.aiConfig?.provider==='ollama') {
-      setImportStatus(`IA (${state.aiConfig.provider}) in corso...`);
+    setImportStatus('Analisi locale del testo in corso...');
+    pendingExtractedRows=await smartLocalNeuralTurnParser(lines,raw,targetName);
+    if(pendingExtractedRows.length===0&&(state.aiConfig?.apiKey||state.aiConfig?.provider==='ollama')) {
+      setImportStatus(`Nessun turno leggibile localmente: ripiego su IA (${state.aiConfig.provider})...`);
       pendingExtractedRows=await analyzeWithExternalAI({extractedText:raw,imageBase64:'',imageMimeType:'',targetName});
-    } else {
-      setImportStatus('IA locale in corso...');
-      pendingExtractedRows=await smartLocalNeuralTurnParser(lines,raw,targetName);
     }
     showExtractedDebugText(raw);
     updateImportResultStatus(pendingExtractedRows, targetName, lines);
@@ -1945,14 +1953,15 @@ async function analyzeWithExternalAI({extractedText,imageBase64,imageMimeType,im
   const rows=[]; const validTypes=['morning','afternoon','night','rest','overtime','other'];
   arr.forEach((item,idx)=>{
     if(!isValidISODate(item?.date)) return;
-    const start=/^\d{2}:\d{2}$/.test(item.start)?item.start:'', end=/^\d{2}:\d{2}$/.test(item.end)?item.end:'';
     const kind=item.kind==='absence'?'absence':'shift';
     const typeId=validTypes.includes(item.typeId)?item.typeId:'other';
+    const isRestShift=kind==='shift'&&typeId==='rest';
+    const start=!isRestShift&&/^\d{2}:\d{2}$/.test(item.start)?item.start:'', end=!isRestShift&&/^\d{2}:\d{2}$/.test(item.end)?item.end:'';
     const validAbsenceCategories=['licenza','licenza_ordinaria','riposo','riposo_937','licenza_straordinaria','licenza_straordinaria_uni','licenza_straordinaria_mil','malattia','straordinari','ferie','permesso'];
     const absenceCategory=validAbsenceCategories.includes(item.absenceCategory)?item.absenceCategory:'licenza_ordinaria';
     const endDate=isValidISODate(item.endDate)&&item.endDate>=item.date?item.endDate:item.date;
     const importedHours=Number(item.hours),hours=Number.isFinite(importedHours)&&importedHours>0?importedHours:0;
-    const is24h=item.is24h===true||/\b(h24|24h|guardia)\b/i.test(String(item.note||''));
+    const is24h=!isRestShift&&(item.is24h===true||/\b(h24|24h|guardia)\b/i.test(String(item.note||'')));
     const duplicate=kind==='absence'
       ? state.absences.some(a=>normalizeImportedAbsenceCategory(a.category)===normalizeImportedAbsenceCategory(absenceCategory)&&(a.startDate||a.date)<=endDate&&(a.endDate||a.startDate||a.date)>=item.date)||rows.some(r=>r.kind===kind&&normalizeImportedAbsenceCategory(r.absenceCategory)===normalizeImportedAbsenceCategory(absenceCategory)&&r.date<=endDate&&r.endDate>=item.date)
       : state.shifts.some(s=>s.date===item.date&&(s.start||'')===start&&(s.end||'')===end)||rows.some(r=>r.kind===kind&&r.date===item.date&&(r.start||'')===start&&(r.end||'')===end);
@@ -2054,12 +2063,13 @@ function lineMatchesTargetName(line, targetName) {
 }
 function parseItalianWrittenDate(txt) {
   if (!txt) return '';
+  const normalizedText = String(txt).replace(/[|]/g, ' ');
   const mn = {
     gennaio:1, febbraio:2, marzo:3, aprile:4, maggio:5, giugno:6,
     luglio:7, agosto:8, settembre:9, ottobre:10, novembre:11, dicembre:12,
     gen:1, feb:2, mar:3, apr:4, mag:5, giu:6, lug:7, ago:8, set:9, ott:10, nov:11, dic:12
   };
-  const m = String(txt).toLowerCase().match(/\b(\d{1,2})\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\s+(20\d{2})\b/i);
+  const m = normalizedText.toLowerCase().match(/\b(\d{1,2})\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)\s+(20\d{2})\b/i);
   if (!m) return '';
   const monthNum = mn[m[2].toLowerCase()];
   if (!monthNum) return '';
@@ -2073,25 +2083,8 @@ function inferYearMonthFromContext(txt) {
   for(const[n,v] of Object.entries(mn)) { if(new RegExp(`(^|\\s)${n}(\\s|$)`,'i').test(low)){month=v;break;} }
   return {year,month};
 }
-function parseTimeRangeFromText(seg) {
-  const normHour = h => (Number(h) === 24 ? '00' : String(Number(h)).padStart(2, '0'));
-  const r=seg.match(/\b(\d{1,2}[:.,]\d{2})\s*(?:[-–—\/→]|alle?|a|fino\s+alle?)\s*(\d{1,2}[:.,]\d{2})\b/i);
-  if(r) { const n=s=>{ const c=s.replace(/[.,]/g,':'); const[h,m]=c.split(':'); return`${normHour(h)}:${m}`; }; return{start:n(r[1]),end:n(r[2])}; }
-  const hOnly=seg.match(/\b(?:ore|h\.?)?\s*([012]?\d)\s*[-–—\/→]\s*([012]?\d)\b/i);
-  if(hOnly){
-    const h1=Number(hOnly[1]),h2=Number(hOnly[2]);
-    const dateRanges=[...seg.matchAll(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g)];
-    const isDateToken=dateRanges.some(m=>hOnly.index>=m.index&&hOnly.index<m.index+m[0].length);
-    if(!isDateToken&&h1>=0&&h1<=23&&h2>=0&&h2<=24&&h1!==h2) return{start:`${normHour(h1)}:00`,end:`${normHour(h2)}:00`};
-  }
-  const comp=seg.match(/\b([012]\d)([0-5]\d)\s*[-–—\/]\s*([012]\d)([0-5]\d)\b/);
-  if(comp) return{start:`${normHour(comp[1])}:${comp[2]}`,end:`${normHour(comp[3])}:${comp[4]}`};
-  if(/\b(mattin\w*|matt\.?|mat\.?|m\d{0,2})\b/i.test(seg)&&!/\d{1,2}[:.,]\d{2}/.test(seg)) return{start:'08:00',end:'14:00'};
-  if(/\b(pomerig\w*|pom\.?|p\d{0,2})\b/i.test(seg)&&!/\d{1,2}[:.,]\d{2}/.test(seg)) return{start:'14:00',end:'20:00'};
-  if(/\b(nott\w*|not\.?|n\d{0,2})\b/i.test(seg)&&!/\d{1,2}[:.,]\d{2}/.test(seg)) return{start:'22:00',end:'06:00'};
-  if(/\b(h24|24h|guardia)\b/i.test(seg)) return{start:'08:00',end:'08:00',is24h:true};
-  return{start:'',end:'',is24h:false};
-}
+
+
 function classifySegmentDetails(seg) {
   const{start,end,is24h=false}=parseTimeRangeFromText(seg); const low=seg.toLowerCase();
   let kind='shift',typeId='other',absenceCategory='licenza_ordinaria';
@@ -2110,7 +2103,7 @@ function classifySegmentDetails(seg) {
   else if(/\b(pomerig\w*|pom\.?|p\d{0,2})\b/i.test(low)) typeId='afternoon';
   else if(/\b(nott\w*|not\.?|n\d{0,2})\b/i.test(low)) typeId='night';
   if(kind==='shift'&&typeId==='other'&&start){const h=Number(start.split(':')[0]);typeId=h>=5&&h<12?'morning':h>=12&&h<19?'afternoon':'night';}
-  return{start,end,is24h,kind,typeId,absenceCategory};
+  return{start:typeId==='rest'?'':start,end:typeId==='rest'?'':end,is24h:typeId==='rest'?false:is24h,kind,typeId,absenceCategory};
 }
 function resolveDateFromTokens(dayStr,monthStr,yearStr,ctxYear,ctxMonth) {
   const d=Number(dayStr); if(!d||d<1||d>31) return '';
@@ -2154,6 +2147,11 @@ function looksLikeAnotherPersonOrHeader(line,targetName) {
      /\b[A-ZÀ-ÖØ-Þ]{3,}\s+[A-ZÀ-ÖØ-Þ]{3,}\b/.test(cleaned)) return true;
   return false;
 }
+function hasRosterPersonName(line) {
+  const cleaned=String(line||'').replace(/\s*\|\s*/g,' ').trim();
+  if(!cleaned||/^(data|giorno|turno|orario|nominativo|dipendente|operatore|servizio|fascia|assenze|pernotti)\b/i.test(cleaned)) return false;
+  return /[A-Za-zÀ-ÖØ-öø-ÿ]{3,}\s+(?:[A-Za-zÀ-ÖØ-öø-ÿ]{2,}|[A-ZÀ-ÖØ-Þ]\.?)\b/.test(cleaned);
+}
 
 function localAITurnParser(structuredLines,rawText,targetName='') {
   const rows=[], ct=normalizeForMatch(targetName);
@@ -2189,8 +2187,8 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
     else if (lastPageDate) pageDateMap[p] = lastPageDate;
   });
 
-  if (Object.keys(pageDateMap).length > 0 && ct) {
-    const absCodeRx = /^(R\.?S\.?|R\.?L\.?|L\.?O\.?|L\.?P\.?|L\.?S\.?|ROMC|STE|STF|PFG|PAG|DS|MAL|ML|937|L\.?937)$/i;
+  if (Object.keys(pageDateMap).length > 0) {
+    const absCodeRx = /^(?:D?R\.?S\.?|R\.?L\.?|L\.?O\.?|L\.?P\.?|L\.?S\.?|ROMC|STE|STF|PFG|PAG|DS|MAL|ML|937|L\.?937)\b/i;
     pageNums.forEach(p => {
       const pDate = pageDateMap[p];
       if (!pDate) return;
@@ -2212,32 +2210,56 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
           if (leftCodeCell) activeAbsCode = leftCodeCell.str.trim();
         }
 
-        if (!lineMatchesTargetName(ln.text, ct)) return;
+        if (ct && !lineMatchesTargetName(ln.text, ct)) return;
+
+        const targetCell = (ln.cells || []).find(c => lineMatchesTargetName(c.str, ct));
+        const inlineTargetX = targetCell ? targetCell.x : Infinity;
+        const nearbyAbsCode = ct ? pLines.flatMap(codeLine => (codeLine.cells || []).map(cell => ({ cell, y: codeLine.y, text: codeLine.text })))
+          .filter(item => Math.abs(item.y - ln.y) <= 24 && item.cell.x < inlineTargetX && absCodeRx.test(item.cell.str.trim()) && !parseTimeRangeFromText(item.text).start)
+          .sort((a, b) => Math.abs(a.y - ln.y) - Math.abs(b.y - ln.y))[0] : null;
+        if (nearbyAbsCode) {
+          const codeText = nearbyAbsCode.cell.str.trim();
+          const code = /^D?R\.?\s*S\b/i.test(codeText) ? 'R.S.' : codeText;
+          addRow(pDate, `${code} (${ln.text.replace(/\s*\|\s*/g, ' ').trim()})`);
+          return;
+        }
 
         if (inAssenze) {
+          if (!ct && !hasRosterPersonName(ln.text)) return;
           const code = activeAbsCode || 'R.S.';
           addRow(pDate, `${code} (${ln.text.replace(/\s*\|\s*/g, ' ').trim()})`);
           return;
         }
 
-        // Shift row: find the cell matching targetName and the closest time-range to its LEFT (same row or 1-2 lines above)
-        const targetCells = (ln.cells || []).filter(c => lineMatchesTargetName(c.str, ct));
-        const targetX = targetCells.length ? targetCells[0].x : 9999;
-        let bestTime = null;
-        let bestTimeX = -1;
+        if (!ct) {
+          if (!hasRosterPersonName(ln.text)) return;
+          const timeCells = (ln.cells || []).filter(c => parseTimeRangeFromText(c.str, { referenceDate: pDate, allowCompact: true }).start);
+          const shifts = timeCells.length ? [...new Set(timeCells.map(c => c.str))] : [ln.text];
+          shifts.forEach(value => addRow(pDate, `${value}${activeSectionTitle ? ' · ' + activeSectionTitle : ''}`));
+          return;
+        }
 
-        for (let back = 0; back <= 2; back++) {
-          const candLn = pLines[idx - back];
-          if (!candLn || Math.abs(candLn.y - ln.y) > 32) break;
+        // Match by visual proximity rather than line order: PDF text extraction can split a time and its name across different rows.
+        const targetCells = (ln.cells || []).filter(c => lineMatchesTargetName(c.str, ct));
+        const targetX = targetCells.length ? targetCells[0].x : null;
+        let bestTime = null;
+        let bestScore = Infinity;
+
+        pLines.forEach(candLn => {
+          const verticalDistance = Math.abs(candLn.y - ln.y);
+          if (verticalDistance > 24) return;
           (candLn.cells || []).forEach(c => {
-            const tr = parseTimeRangeFromText(c.str);
-            if (tr.start && c.x <= targetX + 12 && c.x >= bestTimeX) {
-              bestTimeX = c.x;
-              bestTime = c.str;
+            const tr = parseTimeRangeFromText(c.str, { referenceDate: pDate, allowCompact: true });
+            if (!tr.start || (targetX !== null && c.x > targetX + 12)) return;
+            const horizontalDistance = targetX === null ? 0 : Math.max(0, targetX - (c.x + (c.w || 0)));
+            const score = verticalDistance * 100 + horizontalDistance;
+            if (score < bestScore) {
+              bestScore = score;
+              const compactLabel = /^(\d{2})(\d{2})$/.exec(c.str.trim());
+              bestTime = compactLabel ? `${compactLabel[1]}/${compactLabel[2]}` : c.str;
             }
           });
-          if (bestTime) break;
-        }
+        });
 
         if (bestTime) {
           addRow(pDate, `${bestTime}${activeSectionTitle ? ' · ' + activeSectionTitle : ''}`);
@@ -2339,8 +2361,11 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
 
   let activeSection=!ct, currentDate='';
   expanded.forEach(line=>{
+    const writtenDate=parseItalianWrittenDate(line);
+    if(writtenDate) currentDate=writtenDate;
     const dateRegex=/\b(\d{1,2})\s*([\/\-])\s*(\d{1,2})(?:\s*[\/\-]\s*(\d{2,4}))?\b/g;
     const directMatch=ct?lineMatchesTargetName(line,ct):true;
+    if(writtenDate&&!isShiftMeaningful(line)) return;
     const wdMatch=line.match(/\b(?:lun(?:edi|\.)?|mar(?:tedi|\.)?|mer(?:coledi|\.)?|gio(?:vedi|\.)?|ven(?:erdi|\.)?|sab(?:ato|\.)?|dom(?:enica|\.)?)\s+(\d{1,2})\b/i);
     if(ct){
       if(directMatch) activeSection=true;
@@ -2399,8 +2424,8 @@ function renderImportPreviewList() {
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Data</label><input type="date" value="${r.date}" onchange="updatePreviewRowField('${r.tempId}','date',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
       ${r.kind==='absence'?`<div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine assenza</label><input type="date" min="${r.date}" value="${r.endDate||r.date}" onchange="updatePreviewRowField('${r.tempId}','endDate',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>`:''}
-      <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Inizio</label><input type="time" value="${r.start||''}" onchange="updatePreviewRowField('${r.tempId}','start',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
-      <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine</label><input type="time" value="${r.end||''}" onchange="updatePreviewRowField('${r.tempId}','end',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
+      ${r.kind==='shift'&&r.typeId==='rest'?`<div class="sm:col-span-2 flex items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-300">${t('allDayRest')}</div>`:`<div><label class="block text-[10px] text-[#8892a4] mb-0.5">Inizio</label><input type="time" value="${r.start||''}" onchange="updatePreviewRowField('${r.tempId}','start',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>
+      <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Fine</label><input type="time" value="${r.end||''}" onchange="updatePreviewRowField('${r.tempId}','end',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white" /></div>`}
       <div><label class="block text-[10px] text-[#8892a4] mb-0.5">Tipo</label>
         <select onchange="updatePreviewRowType('${r.tempId}',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#0d0f14] border border-[#232936] text-xs text-white">
           ${state.shiftTypes.map(st=>`<option value="shift:${st.id}" ${r.kind==='shift'&&r.typeId===st.id?'selected':''}>${escapeHTML(st.label)}</option>`).join('')}
@@ -2418,7 +2443,7 @@ function renderImportPreviewList() {
   </div>`).join('');
 }
 function updatePreviewRowField(id,field,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r){const previousDate=r.date;r[field]=val;if(field==='date'&&(!r.endDate||r.endDate===previousDate))r.endDate=val;renderImportPreviewList();}}
-function updatePreviewRowType(id,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(!r||!val)return;const[kind,sub]=val.split(':');r.kind=kind;if(kind==='absence')r.absenceCategory=sub;else r.typeId=sub;renderImportPreviewList();}
+function updatePreviewRowType(id,val){const r=pendingExtractedRows.find(x=>x.tempId===id);if(!r||!val)return;const[kind,sub]=val.split(':');r.kind=kind;if(kind==='absence')r.absenceCategory=sub;else{r.typeId=sub;if(sub==='rest'){r.start='';r.end='';r.is24h=false;}}renderImportPreviewList();}
 function togglePreviewRow(id,checked){const r=pendingExtractedRows.find(x=>x.tempId===id);if(r)r.selected=checked;}
 function removePreviewRow(id){pendingExtractedRows=pendingExtractedRows.filter(r=>r.tempId!==id);renderImportPreviewList();}
 function confirmImportedRows(){

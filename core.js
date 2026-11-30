@@ -1,4 +1,54 @@
 (function (root) {
+  function parseTimeRangeFromText(segment, { referenceDate = '', allowCompact = false } = {}) {
+    const text = String(segment || '');
+    const normalizeHour = hour => Number(hour) === 24 ? '00' : String(Number(hour)).padStart(2, '0');
+    const toTime = (hour, minute = '00') => {
+      const h = Number(hour), m = Number(minute);
+      if (!Number.isInteger(h) || h < 0 || h > 24 || !Number.isInteger(m) || m < 0 || m > 59 || (h === 24 && m !== 0)) return '';
+      return `${normalizeHour(h)}:${String(m).padStart(2, '0')}`;
+    };
+    const dateTokens = [...text.matchAll(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b/g)];
+    const isDateToken = match => dateTokens.some(token => {
+      const overlaps = match.index >= token.index && match.index < token.index + token[0].length;
+      if (!overlaps) return false;
+      if (token[3]) return true;
+      if (!referenceDate) return false;
+      const [, day, month] = token;
+      const [, year, refMonth, refDay] = referenceDate.match(/^(\d{4})-(\d{2})-(\d{2})$/) || [];
+      return Boolean(year && Number(day) === Number(refDay) && Number(month) === Number(refMonth));
+    });
+    const explicit = /\b(\d{1,2})[:.,](\d{2})\s*(?:[-–—/→]|alle?|a|fino\s+alle?)\s*(\d{1,2})[:.,](\d{2})\b/i.exec(text);
+    if (explicit) {
+      const start = toTime(explicit[1], explicit[2]), end = toTime(explicit[3], explicit[4]);
+      if (start && end) return { start, end, is24h: false };
+    }
+    const compactShift = allowCompact && /\b(\d{2})(\d{2})\b/.exec(text);
+    const referenceYear = referenceDate.match(/^(\d{4})-/)?.[1];
+    if (compactShift && compactShift[0] !== referenceYear) {
+      const startHour = Number(compactShift[1]), endHour = Number(compactShift[2]);
+      if (startHour <= 23 && endHour <= 24 && startHour !== endHour) {
+        return { start: `${normalizeHour(startHour)}:00`, end: `${normalizeHour(endHour)}:00`, is24h: false };
+      }
+    }
+    const hours = /\b(?:ore|h\.?)?\s*([012]?\d)\s*[-–—/→]\s*([012]?\d)\b/i.exec(text);
+    if (hours && !isDateToken(hours)) {
+      const startHour = Number(hours[1]), endHour = Number(hours[2]);
+      if (startHour <= 23 && endHour <= 24 && startHour !== endHour) {
+        return { start: `${normalizeHour(startHour)}:00`, end: `${normalizeHour(endHour)}:00`, is24h: false };
+      }
+    }
+    const compact = /\b([012]\d)([0-5]\d)\s*[-–—/]\s*([012]\d)([0-5]\d)\b/.exec(text);
+    if (compact) {
+      const start = toTime(compact[1], compact[2]), end = toTime(compact[3], compact[4]);
+      if (start && end) return { start, end, is24h: false };
+    }
+    if (/\b(mattin\w*|matt\.?|mat\.?|m\d{0,2})\b/i.test(text) && !/\d{1,2}[:.,]\d{2}/.test(text)) return { start: '08:00', end: '14:00', is24h: false };
+    if (/\b(pomerig\w*|pom\.?|p\d{0,2})\b/i.test(text) && !/\d{1,2}[:.,]\d{2}/.test(text)) return { start: '14:00', end: '20:00', is24h: false };
+    if (/\b(nott\w*|not\.?|n\d{0,2})\b/i.test(text) && !/\d{1,2}[:.,]\d{2}/.test(text)) return { start: '22:00', end: '06:00', is24h: false };
+    if (/\b(h24|24h|guardia)\b/i.test(text)) return { start: '08:00', end: '08:00', is24h: true };
+    return { start: '', end: '', is24h: false };
+  }
+
   function calcShiftDurationHours(startTime, endTime, is24h = false) {
     if (is24h) return 24;
     if (!startTime || !endTime) return 0;
@@ -67,7 +117,7 @@
     return status === 'active' && activeFrom <= monthEnd;
   }
 
-  const helpers = { calcShiftDurationHours, isIncomeActiveInMonth, getExpenseMonthlyEquivalent, isExpenseActiveInMonth };
+  const helpers = { parseTimeRangeFromText, calcShiftDurationHours, isIncomeActiveInMonth, getExpenseMonthlyEquivalent, isExpenseActiveInMonth };
   if (typeof module !== 'undefined' && module.exports) module.exports = helpers;
   root.RitmoCore = helpers;
 })(typeof window !== 'undefined' ? window : globalThis);
