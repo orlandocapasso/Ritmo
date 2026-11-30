@@ -2182,7 +2182,7 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
   });
 
   if (Object.keys(pageDateMap).length > 0) {
-    const absCodeRx = /^(R\.?S\.?|R\.?L\.?|L\.?O\.?|L\.?P\.?|L\.?S\.?|ROMC|STE|STF|PFG|PAG|DS|MAL|ML|937|L\.?937)$/i;
+    const absCodeRx = /^(?:D?R\.?S\.?|R\.?L\.?|L\.?O\.?|L\.?P\.?|L\.?S\.?|ROMC|STE|STF|PFG|PAG|DS|MAL|ML|937|L\.?937)\b/i;
     pageNums.forEach(p => {
       const pDate = pageDateMap[p];
       if (!pDate) return;
@@ -2205,6 +2205,18 @@ function localAITurnParser(structuredLines,rawText,targetName='') {
         }
 
         if (ct && !lineMatchesTargetName(ln.text, ct)) return;
+
+        const targetCell = (ln.cells || []).find(c => lineMatchesTargetName(c.str, ct));
+        const inlineTargetX = targetCell ? targetCell.x : Infinity;
+        const nearbyAbsCode = ct ? pLines.flatMap(codeLine => (codeLine.cells || []).map(cell => ({ cell, y: codeLine.y, text: codeLine.text })))
+          .filter(item => Math.abs(item.y - ln.y) <= 24 && item.cell.x < inlineTargetX && absCodeRx.test(item.cell.str.trim()) && !parseTimeRangeFromText(item.text).start)
+          .sort((a, b) => Math.abs(a.y - ln.y) - Math.abs(b.y - ln.y))[0] : null;
+        if (nearbyAbsCode) {
+          const codeText = nearbyAbsCode.cell.str.trim();
+          const code = /^D?R\.?\s*S\b/i.test(codeText) ? 'R.S.' : codeText;
+          addRow(pDate, `${code} (${ln.text.replace(/\s*\|\s*/g, ' ').trim()})`);
+          return;
+        }
 
         if (inAssenze) {
           if (!ct && !hasRosterPersonName(ln.text)) return;
