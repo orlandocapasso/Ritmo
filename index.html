@@ -1409,7 +1409,7 @@ function renderCalendarView() {
     const mobileCells=[];
     for(let i=0;i<offset;i++) {
       cells.push(`<div class="min-h-[104px] rounded-xl bg-[#10141c]/50 border border-[#1b202b]/60 p-1.5"></div>`);
-      mobileCells.push(`<div class="h-[52px] rounded-lg bg-[#10141c]/40"></div>`);
+      mobileCells.push(`<div class="h-[62px] rounded-lg bg-[#10141c]/40" aria-hidden="true"></div>`);
     }
     for(let d=1;d<=daysInMonth;d++){
       const iso=toISODate(new Date(year,month,d)), isToday=iso===todayISO, isSel=iso===selectedISO;
@@ -1422,8 +1422,8 @@ function renderCalendarView() {
           ${(ds.length+da.length)>Math.min(ds.length,2)+Math.min(da.length,2)?`<div class="text-[10px] text-[#8892a4]">+${ds.length+da.length-Math.min(ds.length,2)-Math.min(da.length,2)}</div>`:''}
         </div>
       </div>`);
-      mobileCells.push(`<button type="button" onclick="calendarCursorDate=new Date(${year},${month},${d});renderCurrentView();" class="h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 border transition-colors ${isSel?'bg-[#1c2333] border-[#d4f824]':(isToday?'bg-[#111620] border-[#d4f824]/50':'bg-[#111620] border-[#222938]')}">
-        <span class="text-sm font-bold ${isToday||isSel?'text-[#d4f824]':'text-slate-200'}">${d}</span>
+      mobileCells.push(`<button type="button" onclick="calendarCursorDate=new Date(${year},${month},${d});renderCurrentView();" class="h-[62px] rounded-xl flex flex-col items-center justify-center gap-1 border transition-colors ${isSel?'bg-[#1c2333] border-[#d4f824]':(isToday?'bg-[#111620] border-[#d4f824]/50':'bg-[#111620] border-[#222938]')}">
+        <span class="text-base font-bold leading-none ${isToday||isSel?'text-[#d4f824]':'text-slate-200'}">${d}</span>
         <div class="flex items-center gap-0.5 h-1.5">
           ${ds.slice(0,3).map(s=>`<span class="w-1.5 h-1.5 rounded-full" style="background:${s.color||getShiftType(s.typeId).color}"></span>`).join('')}
           ${da.slice(0,2).map(()=>`<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>`).join('')}
